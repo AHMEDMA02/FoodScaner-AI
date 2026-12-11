@@ -1,0 +1,6 @@
+{
+  "name": "FoodScaner AI",
+  "description": "AI-powered personal food recognition, barcode nutrition lookup, and daily fitness tracking assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

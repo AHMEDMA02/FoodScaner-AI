@@ -1,0 +1,237 @@
+<resources>
+    <string name="app_name">FoodScaner AI</string>
+
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_scan">مسح الطعام</string>
+    <string name="nav_history">السجل</string>
+    <string name="nav_profile">الملف الشخصي</string>
+
+    <string name="unit_kcal">سعرة</string>
+    <string name="macro_protein">البروتين</string>
+    <string name="macro_carbs">الكربوهيدرات</string>
+    <string name="macro_fat">الدهون</string>
+    <string name="macro_protein_g">البروتين (غ)</string>
+    <string name="macro_carbs_g">الكربوهيدرات (غ)</string>
+    <string name="macro_fat_g">الدهون (غ)</string>
+    <string name="nutrient_fiber">الألياف</string>
+    <string name="nutrient_sugar">السكر</string>
+    <string name="nutrient_sodium">الصوديوم</string>
+    <string name="nutrient_sat_fat_g">دهون مشبعة (غ)</string>
+    <string name="nutrient_fiber_g">ألياف (غ)</string>
+    <string name="nutrient_sugar_g">سكر (غ)</string>
+    <string name="nutrient_sodium_mg">صوديوم (ملغ)</string>
+
+    <string name="meal_cat_breakfast">الفطور</string>
+    <string name="meal_cat_lunch">الغداء</string>
+    <string name="meal_cat_dinner">العشاء</string>
+    <string name="meal_cat_snack">وجبات خفيفة</string>
+
+    <string name="activity_sedentary">خامل</string>
+    <string name="activity_light">نشاط خفيف</string>
+    <string name="activity_moderate">نشاط متوسط</string>
+    <string name="activity_very">نشيط جداً</string>
+    <string name="activity_extreme">نشاط مكثف للغاية</string>
+
+    <string name="goal_bulking">تضخيم وبناء عضل</string>
+    <string name="goal_cutting">تنشيف وخسارة دهون</string>
+    <string name="goal_maintenance">ثبات الوزن</string>
+    <string name="goal_custom">هدف مخصص</string>
+
+    <string name="sex_male">ذكر</string>
+    <string name="sex_female">أنثى</string>
+    <string name="units_metric">متري (كغ، سم)</string>
+    <string name="units_imperial">إمبراطوري (رطل، إنش)</string>
+
+    <string name="action_save">حفظ</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_retry">إعادة المحاولة</string>
+    <string name="action_edit">تعديل</string>
+    <string name="action_duplicate">تكرار</string>
+    <string name="action_favorite">مفضلة</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_configure">إعداد</string>
+    <string name="action_manage">إدارة</string>
+    <string name="action_rotate">تدوير 90°</string>
+    <string name="action_log_meal">تسجيل</string>
+    <string name="action_add_manual">وجبة يدوية</string>
+
+    <string name="onboarding_hero_desc">رسم توضيحي للأطعمة الصحية</string>
+    <string name="wizard_ai_title">ربط مزودي الذكاء الاصطناعي</string>
+    <string name="wizard_ai_subtitle">استخدم مفاتيح API الخاصة بك (BYOK) لـ Google Gemini و/أو NVIDIA Nemotron. تبقى مفاتيحك مشفرة على جهازك.</string>
+    <string name="wizard_no_ai_warning">تحليل الصور والنصوص بالذكاء الاصطناعي غير متاح حتى ربط مزود واحد على الأقل. يمكنك استخدام ماسح الباركود والتسجيل اليدوي.</string>
+    <string name="wizard_skip_for_now">تخطي الآن</string>
+    <string name="wizard_continue">متابعة</string>
+    <string name="wizard_back_to_ai">العودة لإعداد الذكاء</string>
+    <string name="wizard_profile_title">الملف الشخصي وأهداف اللياقة</string>
+    <string name="wizard_profile_subtitle">أدخل قياساتك لحساب الاحتياج اليومي التقديري من السعرات والماكروز.</string>
+    <string name="wizard_finish">إتمام الإعداد</string>
+
+    <string name="ai_byok_privacy_notice">تُشفَّر مفاتيح API محلياً عبر Android Keystore AES-256-GCM ولا تُرسل أبداً إلى أي خادم للمطور. تخضع الحصص والتكاليف لشروط Google وNVIDIA.</string>
+    <string name="ai_preferred_provider">المزود الأساسي النشط</string>
+    <string name="ai_auto_fallback">التحويل التلقائي الاحتياطي</string>
+    <string name="ai_auto_fallback_desc">عند تعذر المزود الأساسي أو نفاد حصته، تتم تجربة المزود البديل المُعدّ مرة واحدة.</string>
+    <string name="provider_gemini">Google Gemini</string>
+    <string name="provider_nvidia">NVIDIA Nemotron</string>
+    <string name="provider_gemini_full">المزود أ: Google Gemini</string>
+    <string name="provider_gemini_desc">تحليل النصوص وصور الطعام</string>
+    <string name="provider_nvidia_full">المزود ب: NVIDIA Nemotron</string>
+    <string name="provider_nvidia_desc">تقدير القيم الغذائية بالرؤية واللغة</string>
+    <string name="ai_endpoint_label">نقطة النهاية</string>
+    <string name="ai_api_key_label">مفتاح API</string>
+    <string name="ai_model_name_label">اسم النموذج</string>
+    <string name="ai_toggle_key_visibility">إظهار أو إخفاء المفتاح</string>
+    <string name="ai_get_api_key">الحصول على مفتاح</string>
+    <string name="ai_remove_key">إزالة المفتاح</string>
+    <string name="ai_testing_connection">جارٍ اختبار الاتصال…</string>
+    <string name="ai_test_and_save">اختبار وحفظ</string>
+    <string name="ai_verified_msg">تم التحقق من دعم الصور والنصوص للنموذج %1$s</string>
+    <string name="ai_saved_verified_ready">محفوظ وموثق على الجهاز</string>
+    <string name="ai_fallback_on">الاحتياطي مفعل</string>
+    <string name="ai_fallback_off">الاحتياطي معطل</string>
+
+    <string name="profile_name_optional">الاسم أو اللقب (اختياري)</string>
+    <string name="profile_units">وحدات القياس</string>
+    <string name="profile_sex_bmr">الجنس (لحساب معدل الأيض)</string>
+    <string name="profile_age">العمر</string>
+    <string name="profile_height_cm">الطول (سم)</string>
+    <string name="profile_height_in">الطول (إنش)</string>
+    <string name="profile_weight_kg">الوزن (كغ)</string>
+    <string name="profile_weight_lb">الوزن (رطل)</string>
+    <string name="profile_target_kg">الهدف (كغ)</string>
+    <string name="profile_target_lb">الهدف (رطل)</string>
+    <string name="profile_bodyfat_optional">نسبة الدهون % (اختياري)</string>
+    <string name="profile_activity_level">مستوى النشاط</string>
+    <string name="profile_fitness_goal">الهدف الرياضي</string>
+    <string name="profile_calorie_adjustment">تعديل السعرات (+/- سعرة)</string>
+    <string name="target_calories">السعرات المستهدفة</string>
+    <string name="calc_summary_title">تقدير معادلة Mifflin-St Jeor</string>
+    <string name="calc_mifflin_explanation">معدل الأيض الأساسي: %1$d سعرة/يوم • إجمالي الإنفاق اليومي: %2$d سعرة/يوم</string>
+    <string name="calc_disclaimer">هذه الأهداف تقديرات علمية ابتدائية قابلة للتعديل ولا تضمن نتائج محددة لزيادة العضلات أو خسارة الدهون.</string>
+
+    <string name="dash_greeting_name">مرحباً، %1$s</string>
+    <string name="dash_remaining">المتبقي</string>
+    <string name="dash_over_kcal">تجاوز الهدف</string>
+    <string name="dash_target">الهدف اليومي</string>
+    <string name="dash_consumed">المستهلك</string>
+    <string name="dash_meals_today">الوجبات المسجلة</string>
+    <string name="dash_ai_unconfigured_title">الذكاء الاصطناعي غير متصل</string>
+    <string name="dash_ai_unconfigured_body">أضف مفتاح Gemini أو NVIDIA لتحليل صور الطعام والأوصاف النصية.</string>
+    <string name="dash_empty_meals_title">لا توجد وجبات مسجلة لهذا اليوم</string>
+    <string name="dash_empty_meals_subtitle">امسح باركود منتج، التقط صورة لوجبتك، أو صف ما تناولته.</string>
+    <string name="date_previous">اليوم السابق</string>
+    <string name="date_next">اليوم التالي</string>
+    <string name="date_today">اليوم</string>
+    <string name="date_now">الآن</string>
+    <string name="more_items">عناصر أخرى</string>
+
+    <string name="badge_verified_label">ملصق موثق</string>
+    <string name="badge_ai_estimate">تقدير ذكي</string>
+    <string name="badge_manual">يدوي</string>
+
+    <string name="scan_mode_photo">صورة</string>
+    <string name="scan_mode_barcode">باركود</string>
+    <string name="scan_mode_text">نص</string>
+    <string name="scan_mode_favorites">المفضلة</string>
+    <string name="photo_take">الكاميرا</string>
+    <string name="photo_gallery">المعرض</string>
+    <string name="photo_preview_desc">معاينة صورة الوجبة</string>
+    <string name="photo_analyze_button">تحليل صورة الطعام</string>
+    <string name="crop_full">كامل</string>
+    <string name="crop_center">المنتصف</string>
+    <string name="crop_tight">مقرب</string>
+    <string name="camera_permission_denied">تم رفض إذن الكاميرا. يمكنك اختيار صورة من المعرض أو إدخال الباركود يدوياً.</string>
+
+    <string name="barcode_title">ماسح الباركود ورمز QR</string>
+    <string name="barcode_subtitle">وجّه الكاميرا نحو الباركود (EAN/UPC) أو رمز QR الغذائي لجلب القيم من Open Food Facts أو تحليل النص.</string>
+    <string name="barcode_toggle_torch">تشغيل أو إطفاء الفلاش</string>
+    <string name="barcode_permission_prompt">يلزم إذن الكاميرا لمسح الباركود ورموز QR بشكل مباشر.</string>
+    <string name="barcode_enable_camera">تفعيل ماسح الكاميرا</string>
+    <string name="barcode_manual_label">إدخال الباركود أو نص QR</string>
+    <string name="barcode_lookup">البحث عن الرمز</string>
+    <string name="barcode_searching">جارٍ البحث عن الباركود %1$s…</string>
+    <string name="barcode_not_found">لم يتم العثور على منتج في Open Food Facts للباركود %1$s.</string>
+    <string name="barcode_incomplete">تم العثور على «%1$s» ولكن جدول القيم الغذائية غير مكتمل.</string>
+    <string name="barcode_network_error">تعذر الاتصال بـ Open Food Facts (%1$s).</string>
+    <string name="barcode_qr_detected_title">تمت قراءة رمز QR</string>
+    <string name="barcode_qr_analyze_ai">تحليل بالذكاء الاصطناعي</string>
+    <string name="barcode_scan_again">مسح مرة أخرى</string>
+
+    <string name="text_meal_label">صف ما تناولته</string>
+    <string name="text_analyze_button">تحليل الوصف</string>
+    <string name="text_example_1">بيضتان مسلوقتان و100 غرام خبز وموزة واحدة</string>
+    <string name="text_example_2">150 غرام دجاج مشوي مع 200 غرام أرز مطبوخ</string>
+    <string name="text_example_3">طبق شوربة عدس مع زيت زيتون</string>
+    <string name="err_empty_description">يرجى كتابة وصف للوجبة أولاً.</string>
+    <string name="ai_analyzing">جارٍ تحليل القيم الغذائية…</string>
+    <string name="ai_clarification_needed">توضيح مطلوب</string>
+    <string name="ai_clarification_default">الصورة غير واضحة. يرجى توضيح الطبق أو الكمية حتى لا يخمن الذكاء الاصطناعي.</string>
+    <string name="ai_clarification_hint">أضف تفاصيل الطبق أو الكمية</string>
+    <string name="ai_reanalyze">إعادة التحليل</string>
+
+    <string name="favorites_empty_title">لا توجد وجبات مفضلة بعد</string>
+    <string name="favorites_empty_body">اضغط على أيقونة القلب في أي وجبة لحفظها هنا وتسجيلها بسرعة.</string>
+
+    <string name="review_meal_title">مراجعة وتأكيد الوجبة</string>
+    <string name="review_source">المصدر</string>
+    <string name="review_fallback_used">تم استخدام المزود البديل</string>
+    <string name="review_verified_notice">بيانات موثقة من Open Food Facts. عدّل الوزن بالغرام لحساب الماكروز تلقائياً.</string>
+    <string name="review_estimate_notice">تقدير بالذكاء الاصطناعي: الصور لا تعطي الوزن الدقيق. راجع القيم وعدّلها قبل الحفظ.</string>
+    <string name="review_meal_name">اسم الوجبة</string>
+    <string name="review_meal_totals">إجمالي الوجبة</string>
+    <string name="review_add_item">إضافة صنف غذائي</string>
+    <string name="review_confirm_save">تأكيد وحفظ الوجبة</string>
+    <string name="item_name">الصنف الغذائي</string>
+    <string name="item_grams">الكمية (غ)</string>
+    <string name="item_ingredients">المكونات والملاحظات</string>
+    <string name="show_micros">عرض الدهون المشبعة والألياف والسكر والصوديوم</string>
+    <string name="hide_micros">إخفاء التفاصيل الإضافية</string>
+
+    <string name="history_title">السجل والتقدم</string>
+    <string name="range_daily">يومي</string>
+    <string name="range_weekly">أسبوعي</string>
+    <string name="range_monthly">شهري</string>
+    <string name="history_calorie_trends">اتجاهات السعرات والماكروز</string>
+    <string name="history_avg">المتوسط</string>
+    <string name="history_daily_inspector">استعراض التواريخ السابقة</string>
+    <string name="history_meals_count">وجبات</string>
+    <string name="history_selected_day_meals">وجبات التاريخ المحدد</string>
+
+    <string name="weight_tracking_title">متابعة الوزن</string>
+    <string name="weight_current">الحالي</string>
+    <string name="weight_start">البداية</string>
+    <string name="weight_target">الهدف</string>
+    <string name="weight_total_change">التغير</string>
+    <string name="weight_note_optional">ملاحظة (اختياري)</string>
+
+    <string name="settings_title">الملف الشخصي والإعدادات</string>
+    <string name="settings_ai_providers">مزودو الذكاء والنماذج</string>
+    <string name="settings_ai_not_connected">لا يوجد مزود ذكاء مُعدّ</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="theme_system">النظام</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="settings_profile_goals">الملف الشخصي وأهداف التغذية</string>
+    <string name="settings_recalculate_targets">إعادة الحساب (Mifflin-St Jeor)</string>
+    <string name="settings_profile_saved">تم حفظ الملف الشخصي والأهداف.</string>
+    <string name="settings_privacy_data">الخصوصية وإدارة البيانات</string>
+    <string name="settings_privacy_description">تُحفظ وجباتك وسجل وزنك وملفك الشخصي بخصوصية على جهازك. مفاتيح API مشفرة عبر Android Keystore ولا تُضمَّن في التصدير أو النسخ الاحتياطي.</string>
+    <string name="export_json">تصدير JSON</string>
+    <string name="export_csv">تصدير CSV</string>
+    <string name="settings_delete_all">حذف جميع البيانات والمفاتيح</string>
+    <string name="settings_delete_confirm_title">حذف جميع البيانات؟</string>
+    <string name="settings_delete_confirm_body">سيؤدي هذا إلى حذف ملفك الشخصي ووجباتك وسجل الوزن ومفاتيح API نهائياً من هذا الجهاز.</string>
+
+    <string name="err_ai_none_configured">لم يتم إعداد أي مزود ذكاء اصطناعي. اربط Gemini أو NVIDIA من إعدادات الذكاء.</string>
+    <string name="err_ai_missing_key">مفتاح API مفقود.</string>
+    <string name="err_ai_invalid_key">فشلت المصادقة. تأكد من صحة مفتاح API.</string>
+    <string name="err_ai_unsupported_model">تم رفض معرف النموذج المحدد أو غير متاح.</string>
+    <string name="err_ai_image_unsupported">النموذج المحدد لا يدعم إدخال الصور.</string>
+    <string name="err_image_processing_failed">تعذرت قراءة الصورة المحددة أو معالجتها. جرّب صورة أخرى.</string>
+    <string name="err_ai_quota">تم استنفاد الحصة أو حد الطلبات للمزود.</string>
+    <string name="err_ai_network">خطأ في اتصال الشبكة. تحقق من الإنترنت وأعد المحاولة.</string>
+    <string name="err_ai_unavailable">مزود الذكاء الاصطناعي غير متاح مؤقتاً.</string>
+    <string name="err_ai_bad_response">تم استلام استجابة غير متوقعة من النموذج. أعد المحاولة.</string>
+</resources>

@@ -1,0 +1,30 @@
+workflows:
+  android-foodscaner-workflow:
+    name: FoodScaner AI Android Build & Test
+    max_build_duration: 60
+    instance_type: linux_x2
+    environment:
+      java: 17
+      vars:
+        PACKAGE_NAME: "com.aistudio.foodscaner.k8m3px"
+    scripts:
+      - name: Grant gradlew execution permission
+        script: |
+          chmod +x gradlew
+      - name: Run JVM & Robolectric unit tests
+        script: |
+          ./gradlew :app:testDebugUnitTest
+      - name: Build Debug APK
+        script: |
+          ./gradlew :app:assembleDebug
+      - name: Build Release APK & AAB (when signing vars provided)
+        script: |
+          if [ -n "$KEYSTORE_PATH" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            ./gradlew :app:assembleRelease :app:bundleRelease
+          else
+            echo "Skipping signed release artifacts; debug APK verified."
+          fi
+    artifacts:
+      - app/build/outputs/**/*.apk
+      - app/build/outputs/**/*.aab
+      - app/build/reports/tests/**/*

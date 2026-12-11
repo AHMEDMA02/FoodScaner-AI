@@ -1,0 +1,237 @@
+<resources>
+    <string name="app_name">FoodScaner AI</string>
+
+    <string name="nav_home">Home</string>
+    <string name="nav_scan">Scan Food</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
+
+    <string name="unit_kcal">kcal</string>
+    <string name="macro_protein">Protein</string>
+    <string name="macro_carbs">Carbs</string>
+    <string name="macro_fat">Fat</string>
+    <string name="macro_protein_g">Protein (g)</string>
+    <string name="macro_carbs_g">Carbs (g)</string>
+    <string name="macro_fat_g">Fat (g)</string>
+    <string name="nutrient_fiber">Fiber</string>
+    <string name="nutrient_sugar">Sugar</string>
+    <string name="nutrient_sodium">Sodium</string>
+    <string name="nutrient_sat_fat_g">Sat. Fat (g)</string>
+    <string name="nutrient_fiber_g">Fiber (g)</string>
+    <string name="nutrient_sugar_g">Sugar (g)</string>
+    <string name="nutrient_sodium_mg">Sodium (mg)</string>
+
+    <string name="meal_cat_breakfast">Breakfast</string>
+    <string name="meal_cat_lunch">Lunch</string>
+    <string name="meal_cat_dinner">Dinner</string>
+    <string name="meal_cat_snack">Snacks</string>
+
+    <string name="activity_sedentary">Sedentary</string>
+    <string name="activity_light">Lightly active</string>
+    <string name="activity_moderate">Moderately active</string>
+    <string name="activity_very">Very active</string>
+    <string name="activity_extreme">Extremely active</string>
+
+    <string name="goal_bulking">Bulking</string>
+    <string name="goal_cutting">Cutting</string>
+    <string name="goal_maintenance">Maintenance</string>
+    <string name="goal_custom">Custom Goal</string>
+
+    <string name="sex_male">Male</string>
+    <string name="sex_female">Female</string>
+    <string name="units_metric">Metric (kg, cm)</string>
+    <string name="units_imperial">Imperial (lb, in)</string>
+
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_favorite">Favorite</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_configure">Configure</string>
+    <string name="action_manage">Manage</string>
+    <string name="action_rotate">Rotate 90°</string>
+    <string name="action_log_meal">Log</string>
+    <string name="action_add_manual">Manual Meal</string>
+
+    <string name="onboarding_hero_desc">Botanical whole-food illustration</string>
+    <string name="wizard_ai_title">Connect Your AI Providers</string>
+    <string name="wizard_ai_subtitle">Bring Your Own API Key (BYOK) for Google Gemini and/or NVIDIA Nemotron. Keys stay encrypted on your device.</string>
+    <string name="wizard_no_ai_warning">AI food photo and text analysis is unavailable until at least one provider is connected. You can still use barcode scanning and manual logging.</string>
+    <string name="wizard_skip_for_now">Skip for now</string>
+    <string name="wizard_continue">Continue</string>
+    <string name="wizard_back_to_ai">Back to AI Setup</string>
+    <string name="wizard_profile_title">Profile &amp; Fitness Goals</string>
+    <string name="wizard_profile_subtitle">Set your measurements to calculate estimated daily energy and macronutrient targets.</string>
+    <string name="wizard_finish">Complete Setup</string>
+
+    <string name="ai_byok_privacy_notice">Your API keys are encrypted with Android Keystore AES-256-GCM on this device only and never sent to any developer server. Usage, quotas, and billing are governed by Google and NVIDIA.</string>
+    <string name="ai_preferred_provider">Active Primary Provider</string>
+    <string name="ai_auto_fallback">Automatic Provider Fallback</string>
+    <string name="ai_auto_fallback_desc">If the primary provider is unavailable or quota-limited, try the alternative configured provider once.</string>
+    <string name="provider_gemini">Google Gemini</string>
+    <string name="provider_nvidia">NVIDIA Nemotron</string>
+    <string name="provider_gemini_full">Provider A: Google Gemini</string>
+    <string name="provider_gemini_desc">Multimodal text &amp; food photo analysis</string>
+    <string name="provider_nvidia_full">Provider B: NVIDIA Nemotron</string>
+    <string name="provider_nvidia_desc">Vision-language nutrition estimation</string>
+    <string name="ai_endpoint_label">Endpoint</string>
+    <string name="ai_api_key_label">API Key</string>
+    <string name="ai_model_name_label">Model Identifier</string>
+    <string name="ai_toggle_key_visibility">Toggle API key visibility</string>
+    <string name="ai_get_api_key">Get API Key</string>
+    <string name="ai_remove_key">Remove Key</string>
+    <string name="ai_testing_connection">Testing connection…</string>
+    <string name="ai_test_and_save">Test &amp; Save</string>
+    <string name="ai_verified_msg">Verified multimodal support for %1$s</string>
+    <string name="ai_saved_verified_ready">Saved &amp; verified on device</string>
+    <string name="ai_fallback_on">Fallback On</string>
+    <string name="ai_fallback_off">Fallback Off</string>
+
+    <string name="profile_name_optional">Name or nickname (optional)</string>
+    <string name="profile_units">Measurement Units</string>
+    <string name="profile_sex_bmr">Sex (for BMR calculation)</string>
+    <string name="profile_age">Age</string>
+    <string name="profile_height_cm">Height (cm)</string>
+    <string name="profile_height_in">Height (in)</string>
+    <string name="profile_weight_kg">Weight (kg)</string>
+    <string name="profile_weight_lb">Weight (lb)</string>
+    <string name="profile_target_kg">Target (kg)</string>
+    <string name="profile_target_lb">Target (lb)</string>
+    <string name="profile_bodyfat_optional">Body-fat % (optional)</string>
+    <string name="profile_activity_level">Activity Level</string>
+    <string name="profile_fitness_goal">Primary Fitness Goal</string>
+    <string name="profile_calorie_adjustment">Calorie Adjustment (+/- kcal)</string>
+    <string name="target_calories">Target Calories (kcal)</string>
+    <string name="calc_summary_title">Mifflin-St Jeor Estimate</string>
+    <string name="calc_mifflin_explanation">Estimated BMR: %1$d kcal/day • Estimated TDEE: %2$d kcal/day</string>
+    <string name="calc_disclaimer">These targets are evidence-based starting estimates, not exact medical requirements or guaranteed muscle/fat outcomes. You can adjust them anytime.</string>
+
+    <string name="dash_greeting_name">Hello, %1$s</string>
+    <string name="dash_remaining">Remaining</string>
+    <string name="dash_over_kcal">Over target</string>
+    <string name="dash_target">Daily Target</string>
+    <string name="dash_consumed">Consumed</string>
+    <string name="dash_meals_today">Meals Logged</string>
+    <string name="dash_ai_unconfigured_title">AI Recognition Disconnected</string>
+    <string name="dash_ai_unconfigured_body">Connect a Gemini or NVIDIA API key to analyze food photos and text descriptions.</string>
+    <string name="dash_empty_meals_title">No meals logged for this day</string>
+    <string name="dash_empty_meals_subtitle">Scan a packaged barcode, snap a meal photo, or describe what you ate.</string>
+    <string name="date_previous">Previous day</string>
+    <string name="date_next">Next day</string>
+    <string name="date_today">Today</string>
+    <string name="date_now">Now</string>
+    <string name="more_items">more items</string>
+
+    <string name="badge_verified_label">Verified Label</string>
+    <string name="badge_ai_estimate">AI Estimate</string>
+    <string name="badge_manual">Manual</string>
+
+    <string name="scan_mode_photo">Photo</string>
+    <string name="scan_mode_barcode">Barcode</string>
+    <string name="scan_mode_text">Text</string>
+    <string name="scan_mode_favorites">Favorites</string>
+    <string name="photo_take">Camera</string>
+    <string name="photo_gallery">Gallery</string>
+    <string name="photo_preview_desc">Selected meal photo preview</string>
+    <string name="photo_analyze_button">Analyze Food Photo</string>
+    <string name="crop_full">Full</string>
+    <string name="crop_center">Center</string>
+    <string name="crop_tight">Close-up</string>
+    <string name="camera_permission_denied">Camera permission denied. You can still pick a photo from your gallery or enter barcodes manually.</string>
+
+    <string name="barcode_title">Barcode &amp; QR Food Scanner</string>
+    <string name="barcode_subtitle">Point your camera at a product barcode (EAN/UPC) or food QR code to fetch verified nutrition from Open Food Facts or analyze QR details.</string>
+    <string name="barcode_toggle_torch">Toggle flashlight</string>
+    <string name="barcode_permission_prompt">Camera access is needed to scan product barcodes and QR codes in real time.</string>
+    <string name="barcode_enable_camera">Enable Camera Scanner</string>
+    <string name="barcode_manual_label">Enter barcode or QR payload</string>
+    <string name="barcode_lookup">Lookup barcode or QR</string>
+    <string name="barcode_searching">Looking up barcode %1$s…</string>
+    <string name="barcode_not_found">No product found in Open Food Facts for barcode %1$s.</string>
+    <string name="barcode_incomplete">Product \"%1$s\" was found, but its nutrition table is incomplete.</string>
+    <string name="barcode_network_error">Could not reach Open Food Facts (%1$s).</string>
+    <string name="barcode_qr_detected_title">QR Code Detected</string>
+    <string name="barcode_qr_analyze_ai">Analyze with AI</string>
+    <string name="barcode_scan_again">Scan Again</string>
+
+    <string name="text_meal_label">Describe what you ate</string>
+    <string name="text_analyze_button">Analyze Description</string>
+    <string name="text_example_1">2 boiled eggs, 100g bread, and 1 banana</string>
+    <string name="text_example_2">150g grilled chicken with 200g cooked rice</string>
+    <string name="text_example_3">A bowl of lentil soup with olive oil</string>
+    <string name="err_empty_description">Please enter a meal description first.</string>
+    <string name="ai_analyzing">Analyzing nutrition…</string>
+    <string name="ai_clarification_needed">Clarification Needed</string>
+    <string name="ai_clarification_default">The photo is unclear. Please describe the dish or portion size so the AI does not guess.</string>
+    <string name="ai_clarification_hint">Add dish details or portion notes</string>
+    <string name="ai_reanalyze">Re-analyze</string>
+
+    <string name="favorites_empty_title">No favorite meals yet</string>
+    <string name="favorites_empty_body">Tap the heart icon on any saved meal to keep it here for quick logging.</string>
+
+    <string name="review_meal_title">Review &amp; Confirm Meal</string>
+    <string name="review_source">Source</string>
+    <string name="review_fallback_used">Fallback used</string>
+    <string name="review_verified_notice">Label-verified data from Open Food Facts. Adjust serving grams to recalculate macros automatically.</string>
+    <string name="review_estimate_notice">AI nutritional estimate—photographs do not provide exact portion weights. Review and edit values before saving.</string>
+    <string name="review_meal_name">Meal Title</string>
+    <string name="review_meal_totals">Meal Totals</string>
+    <string name="review_add_item">Add Food Item</string>
+    <string name="review_confirm_save">Confirm &amp; Save Meal</string>
+    <string name="item_name">Food Item</string>
+    <string name="item_grams">Quantity (g)</string>
+    <string name="item_ingredients">Ingredients &amp; Notes</string>
+    <string name="show_micros">Show Saturated Fat, Fiber, Sugar &amp; Sodium</string>
+    <string name="hide_micros">Hide Extra Nutrients</string>
+
+    <string name="history_title">History &amp; Progress</string>
+    <string name="range_daily">Daily</string>
+    <string name="range_weekly">Weekly</string>
+    <string name="range_monthly">Monthly</string>
+    <string name="history_calorie_trends">Calorie &amp; Macro Trends</string>
+    <string name="history_avg">Avg</string>
+    <string name="history_daily_inspector">Inspect Historical Dates</string>
+    <string name="history_meals_count">meals</string>
+    <string name="history_selected_day_meals">Meals on Selected Date</string>
+
+    <string name="weight_tracking_title">Weight Progress</string>
+    <string name="weight_current">Current</string>
+    <string name="weight_start">Start</string>
+    <string name="weight_target">Target</string>
+    <string name="weight_total_change">Change</string>
+    <string name="weight_note_optional">Note (optional)</string>
+
+    <string name="settings_title">Profile &amp; Settings</string>
+    <string name="settings_ai_providers">AI Providers &amp; Models</string>
+    <string name="settings_ai_not_connected">No AI provider configured</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_profile_goals">Profile &amp; Nutrition Targets</string>
+    <string name="settings_recalculate_targets">Recalculate from Mifflin-St Jeor</string>
+    <string name="settings_profile_saved">Profile and targets saved.</string>
+    <string name="settings_privacy_data">Privacy &amp; Data Management</string>
+    <string name="settings_privacy_description">Your meal logs, weight entries, and profile are stored privately on your device. API keys are encrypted via Android Keystore and are never included in exports or backups.</string>
+    <string name="export_json">Export JSON</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="settings_delete_all">Delete All Local Data &amp; Keys</string>
+    <string name="settings_delete_confirm_title">Delete all data?</string>
+    <string name="settings_delete_confirm_body">This permanently removes your profile, meals, weight history, and stored API keys from this device.</string>
+
+    <string name="err_ai_none_configured">No AI provider is configured. Connect Gemini or NVIDIA in AI Settings.</string>
+    <string name="err_ai_missing_key">API key is missing.</string>
+    <string name="err_ai_invalid_key">Authentication failed. Please check that your API key is valid.</string>
+    <string name="err_ai_unsupported_model">The selected model identifier was rejected or is unavailable.</string>
+    <string name="err_ai_image_unsupported">The selected model does not appear to support image inputs.</string>
+    <string name="err_image_processing_failed">Could not read or process the selected image. Please try another photo.</string>
+    <string name="err_ai_quota">Provider rate limit or quota has been exhausted.</string>
+    <string name="err_ai_network">Network connection error. Check your internet access and try again.</string>
+    <string name="err_ai_unavailable">AI provider is temporarily unavailable.</string>
+    <string name="err_ai_bad_response">Received an unexpected AI response format. Please retry.</string>
+</resources>
