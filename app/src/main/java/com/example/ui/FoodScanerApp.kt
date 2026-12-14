@@ -1,9 +1,14 @@
 package com.example.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -16,15 +21,19 @@ import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,12 +73,13 @@ object FoodScanerRoutes {
 fun FoodScanerApp(viewModel: AppViewModel) {
     val uiSettings by viewModel.uiSettings.collectAsStateWithLifecycle()
     val aiSettings by viewModel.aiSettings.collectAsStateWithLifecycle()
-    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val profileLoadState by viewModel.profileLoadState.collectAsStateWithLifecycle()
     val dashboardMeals by viewModel.dashboardMeals.collectAsStateWithLifecycle()
     val dashboardSummary by viewModel.dashboardSummary.collectAsStateWithLifecycle()
     val selectedEpochDay by viewModel.selectedDashboardEpochDay.collectAsStateWithLifecycle()
     val allMeals by viewModel.allMeals.collectAsStateWithLifecycle()
     val favoriteMeals by viewModel.favoriteMeals.collectAsStateWithLifecycle()
+    val savedFoods by viewModel.savedFoods.collectAsStateWithLifecycle()
     val historyRange by viewModel.historyRange.collectAsStateWithLifecycle()
     val historySeries by viewModel.historySeries.collectAsStateWithLifecycle()
     val weightEntries by viewModel.weightEntries.collectAsStateWithLifecycle()
@@ -80,7 +90,41 @@ fun FoodScanerApp(viewModel: AppViewModel) {
     val barcodeState by viewModel.barcodeState.collectAsStateWithLifecycle()
     val mealDraft by viewModel.mealDraft.collectAsStateWithLifecycle()
 
-    val showOnboarding = profile == null || !(profile?.onboardingCompleted ?: false)
+    val loadedProfile = when (val load = profileLoadState) {
+        ProfileLoadState.Loading -> {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = appString(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        CircularProgressIndicator()
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = appString(R.string.loading_workspace),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            return
+        }
+        is ProfileLoadState.Ready -> load.profile
+    }
+
+    val showOnboarding = loadedProfile == null || !loadedProfile.onboardingCompleted
     if (showOnboarding) {
         OnboardingWizardScreen(
             currentLanguage = uiSettings.language,
@@ -106,6 +150,7 @@ fun FoodScanerApp(viewModel: AppViewModel) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: FoodScanerRoutes.HOME
     var scanTab by remember { mutableStateOf(ScanTab.PHOTO) }
+    var scanTabRequestId by remember { mutableIntStateOf(0) }
 
     val navigateTab: (String) -> Unit = { route ->
         navController.navigate(route) {
@@ -158,7 +203,7 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                     composable(FoodScanerRoutes.HOME) {
                         AdaptiveContentFrame {
                             HomeDashboardScreen(
-                                profile = profile,
+                                profile = loadedProfile,
                                 aiSettings = aiSettings,
                                 selectedEpochDay = selectedEpochDay,
                                 summary = dashboardSummary,
@@ -169,7 +214,9 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                                         QuickScanTarget.PHOTO -> ScanTab.PHOTO
                                         QuickScanTarget.BARCODE -> ScanTab.BARCODE
                                         QuickScanTarget.TEXT -> ScanTab.TEXT
+                                        QuickScanTarget.SAVED_FOODS -> ScanTab.SAVED_FOODS
                                     }
+                                    scanTabRequestId += 1
                                     navigateTab(FoodScanerRoutes.SCAN)
                                 },
                                 onManualMeal = {
@@ -179,7 +226,6 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                                     navController.navigate(FoodScanerRoutes.AI_SETTINGS)
                                 },
                                 onEditMeal = viewModel::editExistingMeal,
-                                onDuplicateMeal = viewModel::duplicateMeal,
                                 onToggleFavorite = viewModel::toggleFavorite,
                                 onDeleteMeal = viewModel::deleteMeal
                             )
@@ -190,10 +236,12 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                         AdaptiveContentFrame {
                             ScanFoodScreen(
                                 initialTab = scanTab,
+                                tabRequestKey = scanTabRequestId,
                                 aiSettings = aiSettings,
                                 analysisState = analysisState,
                                 barcodeState = barcodeState,
                                 favoriteMeals = favoriteMeals,
+                                savedFoods = savedFoods,
                                 onAnalyzeImage = viewModel::analyzeFoodImage,
                                 onAnalyzeText = viewModel::analyzeFoodText,
                                 onLookupBarcode = viewModel::lookupBarcode,
@@ -203,7 +251,9 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                                     navController.navigate(FoodScanerRoutes.AI_SETTINGS)
                                 },
                                 onOpenManualMeal = viewModel::startEmptyMealDraft,
-                                onSelectFavorite = viewModel::openFavoriteInDraft
+                                onSelectFavorite = viewModel::openFavoriteInDraft,
+                                onSelectSavedFood = viewModel::openSavedFoodInDraft,
+                                onDeleteSavedFood = viewModel::deleteSavedFood
                             )
                         }
                     }
@@ -211,7 +261,7 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                     composable(FoodScanerRoutes.HISTORY) {
                         AdaptiveContentFrame {
                             HistoryAnalyticsScreen(
-                                profile = profile,
+                                profile = loadedProfile,
                                 historyRange = historyRange,
                                 historySeries = historySeries,
                                 allMeals = allMeals,
@@ -223,7 +273,6 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                                 onLogWeight = viewModel::logWeight,
                                 onDeleteWeight = viewModel::deleteWeightEntry,
                                 onEditMeal = viewModel::editExistingMeal,
-                                onDuplicateMeal = viewModel::duplicateMeal,
                                 onToggleFavorite = viewModel::toggleFavorite,
                                 onDeleteMeal = viewModel::deleteMeal
                             )
@@ -233,7 +282,7 @@ fun FoodScanerApp(viewModel: AppViewModel) {
                     composable(FoodScanerRoutes.PROFILE) {
                         AdaptiveContentFrame {
                             ProfileSettingsScreen(
-                                profile = profile,
+                                profile = loadedProfile,
                                 uiSettings = uiSettings,
                                 aiSettings = aiSettings,
                                 onOpenAiSettings = {
@@ -273,6 +322,7 @@ fun FoodScanerApp(viewModel: AppViewModel) {
     if (activeDraft != null) {
         MealReviewSheet(
             draft = activeDraft,
+            savedFoods = savedFoods,
             onUpdateDraft = viewModel::updateMealDraft,
             onConfirmSave = viewModel::confirmSaveMealDraft,
             onDismiss = viewModel::discardMealDraft

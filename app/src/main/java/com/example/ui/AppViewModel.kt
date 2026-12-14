@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.FoodScanerApplication
+import com.example.R
 import com.example.data.local.AppUiSettings
 import com.example.data.model.ActivityLevel
 import com.example.data.model.AiProviderSettings
@@ -17,6 +18,7 @@ import com.example.data.model.FoodItemModel
 import com.example.data.model.FoodSourceType
 import com.example.data.model.MealCategory
 import com.example.data.model.MealWithItems
+import com.example.data.model.SavedFoodModel
 import com.example.data.model.Sex
 import com.example.data.model.ThemeMode
 import com.example.data.model.UnitSystem
@@ -29,6 +31,7 @@ import com.example.data.remote.BarcodeLookupOutcome
 import com.example.data.remote.BarcodePayloadParser
 import com.example.domain.NutritionCalculator
 import com.example.domain.WeightProgressSummary
+import com.example.ui.components.createLocalizedContext
 import com.example.util.ImageEncodingUtil
 import com.example.util.NormalizedCropRect
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,9 +39,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+sealed class ProfileLoadState {
+    data object Loading : ProfileLoadState()
+    data class Ready(val profile: UserProfileModel?) : ProfileLoadState()
+}
 
 sealed class AnalysisUiState {
     data object Idle : AnalysisUiState()
@@ -94,9 +103,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val ai = container.aiOrchestrator
     private val openFoodFacts = container.openFoodFactsClient
 
+    private var lastKnownTodayEpochDay = NutritionCalculator.epochDayOf(System.currentTimeMillis())
+
     val uiSettings: StateFlow<AppUiSettings> = prefs.uiSettingsFlow.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = AppUiSettings()
     )
 
@@ -106,9 +117,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = AiProviderSettings()
     )
 
+    val profileLoadState: StateFlow<ProfileLoadState> = repo.profileFlow
+        .map<UserProfileModel?, ProfileLoadState> { ProfileLoadState.Ready(it) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = ProfileLoadState.Loading
+        )
+
     val profile: StateFlow<UserProfileModel?> = repo.profileFlow.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        started = SharingStarted.Eagerly,
         initialValue = null
     )
 
@@ -124,15 +143,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = emptyList()
     )
 
+    val savedFoods: StateFlow<List<SavedFoodModel>> = repo.savedFoodsFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
     val weightEntries: StateFlow<List<WeightEntryModel>> = repo.allWeightsFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
 
-    private val _selectedDashboardEpochDay = MutableStateFlow(
-        NutritionCalculator.epochDayOf(System.currentTimeMillis())
-    )
+    private val _selectedDashboardEpochDay = MutableStateFlow(lastKnownTodayEpochDay)
     val selectedDashboardEpochDay: StateFlow<Long> = _selectedDashboardEpochDay.asStateFlow()
 
     private val _historyRange = MutableStateFlow(HistoryRange.WEEKLY)
@@ -154,7 +177,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5000),
-        DailyNutritionSummary(NutritionCalculator.epochDayOf(System.currentTimeMillis()), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0)
+        DailyNutritionSummary(lastKnownTodayEpochDay, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0)
     )
 
     val historySeries: StateFlow<List<DailyNutritionSummary>> = combine(
@@ -204,12 +227,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            repo.backfillSavedFoodsFromHistoryIfEmpty()
+        }
+    }
+
+    private fun localizedAppString(resId: Int, vararg args: Any): String {
+        val ctx = getApplication<Application>().createLocalizedContext(uiSettings.value.language)
+        return if (args.isEmpty()) ctx.getString(resId) else ctx.getString(resId, *args)
+    }
+
+    private fun defaultDraftTimestamp(): Long {
+        syncTodayIfDayChanged()
+        return NutritionCalculator.composeTimestampForDay(_selectedDashboardEpochDay.value)
+    }
+
+    fun syncTodayIfDayChanged() {
+        val currentToday = NutritionCalculator.epochDayOf(System.currentTimeMillis())
+        if (currentToday != lastKnownTodayEpochDay) {
+            if (_selectedDashboardEpochDay.value == lastKnownTodayEpochDay) {
+                _selectedDashboardEpochDay.value = currentToday
+            }
+            lastKnownTodayEpochDay = currentToday
+        }
+    }
+
     fun consumeStatusMessage() {
         _statusMessage.value = null
     }
 
     fun selectDashboardDay(epochDay: Long) {
-        _selectedDashboardEpochDay.value = epochDay
+        val currentToday = NutritionCalculator.epochDayOf(System.currentTimeMillis())
+        lastKnownTodayEpochDay = currentToday
+        _selectedDashboardEpochDay.value = epochDay.coerceAtMost(currentToday)
     }
 
     fun setHistoryRange(range: HistoryRange) {
@@ -297,7 +348,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repo.saveProfile(profile.copy(onboardingCompleted = true))
             if (logInitialWeight) {
-                repo.logWeight(profile.currentWeightKg, System.currentTimeMillis(), "Initial weight")
+                repo.logWeight(
+                    weightKg = profile.currentWeightKg,
+                    timestampEpochMs = System.currentTimeMillis(),
+                    note = localizedAppString(R.string.weight_initial_note)
+                )
             }
         }
     }
@@ -393,8 +448,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _mealDraft.value = MealDraft(
                         title = res.mealTitle,
                         category = defaultCategory,
-                        timestampEpochMs = NutritionCalculator.dayStartMillis(_selectedDashboardEpochDay.value) +
-                            (System.currentTimeMillis() % 86_400_000L),
+                        timestampEpochMs = defaultDraftTimestamp(),
                         sourceType = sourceType,
                         providerUsed = providerLabel,
                         usedFallback = res.usedFallback,
@@ -432,11 +486,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     _mealDraft.value = MealDraft(
                         title = outcome.productName,
                         category = defaultCategory,
-                        timestampEpochMs = System.currentTimeMillis(),
+                        timestampEpochMs = defaultDraftTimestamp(),
                         sourceType = FoodSourceType.BARCODE_VERIFIED,
                         providerUsed = "Open Food Facts",
                         analysisNotes = if (outcome.servingLabel.isNotBlank()) {
-                            "Serving: ${outcome.servingLabel}"
+                            localizedAppString(R.string.barcode_serving_prefix, outcome.servingLabel)
                         } else "",
                         items = listOf(outcome.item)
                     )
@@ -459,7 +513,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _mealDraft.value = MealDraft(
             title = "",
             category = category,
-            timestampEpochMs = System.currentTimeMillis(),
+            timestampEpochMs = defaultDraftTimestamp(),
             sourceType = FoodSourceType.MANUAL,
             items = listOf(
                 FoodItemModel(
@@ -497,13 +551,32 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             editingMealId = 0L,
             title = meal.title,
             category = meal.category,
-            timestampEpochMs = System.currentTimeMillis(),
+            timestampEpochMs = defaultDraftTimestamp(),
             notes = meal.notes,
             isFavorite = true,
             sourceType = meal.sourceType,
             providerUsed = meal.providerUsed,
             items = meal.items.map { it.copy(id = 0L, mealId = 0L) }
         )
+    }
+
+    fun openSavedFoodInDraft(savedFood: SavedFoodModel, category: MealCategory) {
+        _mealDraft.value = MealDraft(
+            editingMealId = 0L,
+            title = savedFood.name,
+            category = category,
+            timestampEpochMs = defaultDraftTimestamp(),
+            sourceType = if (savedFood.isVerifiedNutrition || !savedFood.barcode.isNullOrBlank()) {
+                FoodSourceType.BARCODE_VERIFIED
+            } else {
+                FoodSourceType.MANUAL
+            },
+            items = listOf(savedFood.toFoodItemModel())
+        )
+    }
+
+    fun deleteSavedFood(id: Long) {
+        viewModelScope.launch { repo.deleteSavedFood(id) }
     }
 
     fun updateMealDraft(transform: (MealDraft) -> MealDraft) {
@@ -523,7 +596,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 MealWithItems(
                     id = draft.editingMealId,
                     category = draft.category,
-                    title = draft.title.ifBlank { validItems.first().name },
+                    title = draft.title.ifBlank {
+                        validItems.firstOrNull()?.name ?: localizedAppString(R.string.default_meal_title)
+                    },
                     timestampEpochMs = draft.timestampEpochMs,
                     notes = draft.notes,
                     isFavorite = draft.isFavorite,
@@ -533,13 +608,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             _mealDraft.value = null
-            _selectedDashboardEpochDay.value = NutritionCalculator.epochDayOf(draft.timestampEpochMs)
-        }
-    }
-
-    fun duplicateMeal(meal: MealWithItems) {
-        viewModelScope.launch {
-            repo.duplicateMeal(meal, System.currentTimeMillis())
+            val savedEpochDay = NutritionCalculator.epochDayOf(draft.timestampEpochMs)
+            lastKnownTodayEpochDay = NutritionCalculator.epochDayOf(System.currentTimeMillis())
+            _selectedDashboardEpochDay.value = savedEpochDay
         }
     }
 

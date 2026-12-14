@@ -12,6 +12,7 @@ import com.example.data.model.FoodItemModel
 import com.example.data.model.FoodSourceType
 import com.example.data.model.MealCategory
 import com.example.data.model.MealWithItems
+import com.example.data.model.SavedFoodModel
 import com.example.data.model.Sex
 import com.example.data.model.UnitSystem
 import com.example.data.model.UserProfileModel
@@ -108,6 +109,39 @@ data class WeightEntryEntity(
     val weightKg: Double,
     val recordedAtEpochMs: Long,
     val note: String
+)
+
+@Entity(
+    tableName = "saved_foods",
+    indices = [Index(value = ["normalizedKey"])]
+)
+data class SavedFoodEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val normalizedKey: String,
+    val name: String,
+    val brand: String,
+    val ingredients: String,
+    val cookingMethod: String,
+    val quantityGrams: Double,
+    val calories: Double,
+    val proteinG: Double,
+    val carbsG: Double,
+    val fatG: Double,
+    val saturatedFatG: Double,
+    val fiberG: Double,
+    val sugarG: Double,
+    val sodiumMg: Double,
+    val isVerifiedNutrition: Boolean,
+    val barcode: String?,
+    val baseCaloriesPer100g: Double?,
+    val baseProteinPer100g: Double?,
+    val baseCarbsPer100g: Double?,
+    val baseFatPer100g: Double?,
+    val baseSatFatPer100g: Double?,
+    val baseFiberPer100g: Double?,
+    val baseSugarPer100g: Double?,
+    val baseSodiumMgPer100g: Double?,
+    val createdAtEpochMs: Long
 )
 
 fun UserProfileEntity.toDomain(): UserProfileModel = UserProfileModel(
@@ -239,4 +273,65 @@ fun WeightEntryModel.toEntity(): WeightEntryEntity = WeightEntryEntity(
     weightKg = weightKg,
     recordedAtEpochMs = recordedAtEpochMs,
     note = note
+)
+
+fun SavedFoodEntity.toDomain(): SavedFoodModel = SavedFoodModel(
+    id = id,
+    normalizedKey = normalizedKey,
+    name = name,
+    brand = brand,
+    ingredients = ingredients,
+    cookingMethod = cookingMethod,
+    quantityGrams = quantityGrams,
+    calories = calories,
+    proteinG = proteinG,
+    carbsG = carbsG,
+    fatG = fatG,
+    saturatedFatG = saturatedFatG,
+    fiberG = fiberG,
+    sugarG = sugarG,
+    sodiumMg = sodiumMg,
+    isVerifiedNutrition = isVerifiedNutrition,
+    barcode = barcode,
+    baseCaloriesPer100g = baseCaloriesPer100g,
+    baseProteinPer100g = baseProteinPer100g,
+    baseCarbsPer100g = baseCarbsPer100g,
+    baseFatPer100g = baseFatPer100g,
+    baseSatFatPer100g = baseSatFatPer100g,
+    baseFiberPer100g = baseFiberPer100g,
+    baseSugarPer100g = baseSugarPer100g,
+    baseSodiumMgPer100g = baseSodiumMgPer100g,
+    createdAtEpochMs = createdAtEpochMs
+)
+
+fun FoodItemModel.toSavedFoodEntity(
+    normalizedKey: String,
+    createdAtEpochMs: Long = System.currentTimeMillis()
+): SavedFoodEntity = SavedFoodEntity(
+    id = 0L,
+    normalizedKey = normalizedKey,
+    name = name.trim(),
+    brand = brand,
+    ingredients = ingredients,
+    cookingMethod = cookingMethod,
+    quantityGrams = quantityGrams,
+    calories = calories,
+    proteinG = proteinG,
+    carbsG = carbsG,
+    fatG = fatG,
+    saturatedFatG = saturatedFatG,
+    fiberG = fiberG,
+    sugarG = sugarG,
+    sodiumMg = sodiumMg,
+    isVerifiedNutrition = isVerifiedNutrition,
+    barcode = barcode,
+    baseCaloriesPer100g = baseCaloriesPer100g,
+    baseProteinPer100g = baseProteinPer100g,
+    baseCarbsPer100g = baseCarbsPer100g,
+    baseFatPer100g = baseFatPer100g,
+    baseSatFatPer100g = baseSatFatPer100g,
+    baseFiberPer100g = baseFiberPer100g,
+    baseSugarPer100g = baseSugarPer100g,
+    baseSodiumMgPer100g = baseSodiumMgPer100g,
+    createdAtEpochMs = createdAtEpochMs
 )

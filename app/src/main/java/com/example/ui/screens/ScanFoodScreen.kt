@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -13,6 +14,7 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,16 +37,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
@@ -55,9 +61,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -74,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -89,12 +96,17 @@ import com.example.R
 import com.example.data.model.AiProviderSettings
 import com.example.data.model.MealCategory
 import com.example.data.model.MealWithItems
+import com.example.data.model.SavedFoodModel
 import com.example.data.remote.BarcodeLookupOutcome
 import com.example.ui.AnalysisUiState
 import com.example.ui.BarcodeScanUiState
 import com.example.ui.components.aiErrorMessage
 import com.example.ui.components.appString
 import com.example.ui.components.mealCategoryLabel
+import com.example.ui.theme.MacroCarbsColor
+import com.example.ui.theme.MacroFatColor
+import com.example.ui.theme.MacroProteinColor
+import com.example.ui.theme.TabularNumberSmall
 import com.example.util.NormalizedCropRect
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -106,6 +118,7 @@ enum class ScanTab {
     PHOTO,
     BARCODE,
     TEXT,
+    SAVED_FOODS,
     FAVORITES
 }
 
@@ -119,10 +132,12 @@ private enum class CropPreset(val rect: NormalizedCropRect) {
 @Composable
 fun ScanFoodScreen(
     initialTab: ScanTab,
+    tabRequestKey: Int = 0,
     aiSettings: AiProviderSettings,
     analysisState: AnalysisUiState,
     barcodeState: BarcodeScanUiState,
     favoriteMeals: List<MealWithItems>,
+    savedFoods: List<SavedFoodModel>,
     onAnalyzeImage: (Uri, NormalizedCropRect, Int, String?, MealCategory) -> Unit,
     onAnalyzeText: (String, MealCategory) -> Unit,
     onLookupBarcode: (String, MealCategory) -> Unit,
@@ -131,13 +146,27 @@ fun ScanFoodScreen(
     onOpenAiSettings: () -> Unit,
     onOpenManualMeal: (MealCategory) -> Unit,
     onSelectFavorite: (MealWithItems) -> Unit,
+    onSelectSavedFood: (SavedFoodModel, MealCategory) -> Unit,
+    onDeleteSavedFood: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var activeTab by remember(initialTab) { mutableStateOf(initialTab) }
+    var activeTab by remember(initialTab, tabRequestKey) { mutableStateOf(initialTab) }
     var selectedCategory by remember { mutableStateOf(MealCategory.LUNCH) }
+    var savedSearchQuery by remember { mutableStateOf("") }
+
+    val filteredSavedFoods = remember(savedFoods, savedSearchQuery) {
+        val q = savedSearchQuery.trim()
+        if (q.isEmpty()) savedFoods
+        else savedFoods.filter {
+            it.name.contains(q, ignoreCase = true) || it.brand.contains(q, ignoreCase = true)
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
-        TabRow(selectedTabIndex = activeTab.ordinal) {
+        ScrollableTabRow(
+            selectedTabIndex = activeTab.ordinal,
+            edgePadding = 12.dp
+        ) {
             Tab(
                 selected = activeTab == ScanTab.PHOTO,
                 onClick = { activeTab = ScanTab.PHOTO },
@@ -155,6 +184,12 @@ fun ScanFoodScreen(
                 onClick = { activeTab = ScanTab.TEXT },
                 text = { Text(appString(R.string.scan_mode_text), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.testTag("tab_scan_text")
+            )
+            Tab(
+                selected = activeTab == ScanTab.SAVED_FOODS,
+                onClick = { activeTab = ScanTab.SAVED_FOODS },
+                text = { Text(appString(R.string.saved_foods_tab), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.testTag("tab_scan_saved_foods")
             )
             Tab(
                 selected = activeTab == ScanTab.FAVORITES,
@@ -227,6 +262,66 @@ fun ScanFoodScreen(
                         )
                     }
                 }
+                ScanTab.SAVED_FOODS -> {
+                    item {
+                        OutlinedTextField(
+                            value = savedSearchQuery,
+                            onValueChange = { savedSearchQuery = it },
+                            placeholder = { Text(appString(R.string.saved_foods_search_hint)) },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("saved_foods_search_input")
+                        )
+                    }
+                    if (savedFoods.isEmpty()) {
+                        item {
+                            Surface(
+                                shape = MaterialTheme.shapes.large,
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Bookmarks,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = appString(R.string.saved_foods_empty_title),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Text(
+                                        text = appString(R.string.saved_foods_empty_body),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    } else if (filteredSavedFoods.isEmpty()) {
+                        item {
+                            Text(
+                                text = appString(R.string.saved_foods_no_matches),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        items(filteredSavedFoods, key = { it.id }) { food ->
+                            SavedFoodItemCard(
+                                food = food,
+                                onLog = { onSelectSavedFood(food, selectedCategory) },
+                                onDelete = { onDeleteSavedFood(food.id) }
+                            )
+                        }
+                    }
+                }
                 ScanTab.FAVORITES -> {
                     if (favoriteMeals.isEmpty()) {
                         item {
@@ -273,7 +368,8 @@ fun ScanFoodScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(meal.title, style = MaterialTheme.typography.titleMedium)
                                         Text(
-                                            text = "${meal.totalCalories.roundToInt()} kcal • ${meal.items.size} items",
+                                            text = "${meal.totalCalories.roundToInt()} ${appString(R.string.unit_kcal)} • " +
+                                                appString(R.string.items_count_short, meal.items.size),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -286,6 +382,83 @@ fun ScanFoodScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedFoodItemCard(
+    food: SavedFoodModel,
+    onLog: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val unitG = appString(R.string.unit_g)
+    val unitKcal = appString(R.string.unit_kcal)
+    val shortP = appString(R.string.macro_short_p)
+    val shortC = appString(R.string.macro_short_c)
+    val shortF = appString(R.string.macro_short_f)
+
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("saved_food_card_${food.id}")
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = food.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (food.brand.isNotBlank()) {
+                    Text(
+                        text = food.brand,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "${food.quantityGrams.roundToInt()} $unitG • ${food.calories.roundToInt()} $unitKcal",
+                        style = TabularNumberSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "$shortP ${food.proteinG.roundToInt()}$unitG",
+                        style = TabularNumberSmall,
+                        color = MacroProteinColor
+                    )
+                    Text(
+                        text = "$shortC ${food.carbsG.roundToInt()}$unitG",
+                        style = TabularNumberSmall,
+                        color = MacroCarbsColor
+                    )
+                    Text(
+                        text = "$shortF ${food.fatG.roundToInt()}$unitG",
+                        style = TabularNumberSmall,
+                        color = MacroFatColor
+                    )
+                }
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    imageVector = Icons.Filled.DeleteOutline,
+                    contentDescription = appString(R.string.action_delete),
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+            Button(onClick = onLog) {
+                Text(appString(R.string.action_log_meal))
             }
         }
     }
@@ -473,7 +646,7 @@ private fun PhotoRecognitionSection(
                             )
                         }
                         OutlinedButton(onClick = { rotationDegrees = (rotationDegrees + 90) % 360 }) {
-                            Icon(Icons.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(appString(R.string.action_rotate))
                         }
@@ -551,17 +724,29 @@ private fun BarcodeScannerSection(
         )
     }
     var torchEnabled by remember { mutableStateOf(false) }
+    var scannerPaused by remember { mutableStateOf(false) }
+    var frozenPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
     var manualBarcode by remember { mutableStateOf("") }
     var lastScannedCode by remember { mutableStateOf("") }
     var lastScannedAtMs by remember { mutableLongStateOf(0L) }
 
     val currentCategory by rememberUpdatedState(selectedCategory)
     val currentBarcodeState by rememberUpdatedState(barcodeState)
+    val isScannerPaused by rememberUpdatedState(scannerPaused)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasCameraPermission = granted
+    }
+
+    val resumeScanner: () -> Unit = {
+        frozenPreviewBitmap = null
+        scannerPaused = false
+        lastScannedCode = ""
+        lastScannedAtMs = 0L
+        onResetBarcode()
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -582,41 +767,54 @@ private fun BarcodeScannerSection(
                 }
             }
 
-            DisposableEffect(lifecycleOwner) {
-                val options = BarcodeScannerOptions.Builder()
-                    .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
-                    .build()
-                val scanner = BarcodeScanning.getClient(options)
-                val mainExecutor = ContextCompat.getMainExecutor(context)
-
-                cameraController.setImageAnalysisAnalyzer(
-                    mainExecutor,
-                    MlKitAnalyzer(
-                        listOf(scanner),
-                        ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL,
-                        mainExecutor
-                    ) { result ->
-                        if (currentBarcodeState is BarcodeScanUiState.LookingUp) return@MlKitAnalyzer
-                        val barcodes = result?.getValue(scanner).orEmpty()
-                        val code = barcodes.firstNotNullOfOrNull { item ->
-                            item.rawValue?.takeIf { it.isNotBlank() }
-                                ?: item.displayValue?.takeIf { it.isNotBlank() }
-                        } ?: return@MlKitAnalyzer
-
-                        val now = System.currentTimeMillis()
-                        if (code != lastScannedCode || (now - lastScannedAtMs) > 4000L) {
-                            lastScannedCode = code
-                            lastScannedAtMs = now
-                            manualBarcode = code
-                            onLookupBarcode(code, currentCategory)
-                        }
-                    }
-                )
-                cameraController.bindToLifecycle(lifecycleOwner)
-                onDispose {
+            DisposableEffect(lifecycleOwner, scannerPaused) {
+                if (scannerPaused) {
+                    torchEnabled = false
+                    cameraController.enableTorch(false)
                     cameraController.clearImageAnalysisAnalyzer()
                     cameraController.unbind()
-                    scanner.close()
+                    onDispose {}
+                } else {
+                    val options = BarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS)
+                        .build()
+                    val scanner = BarcodeScanning.getClient(options)
+                    val mainExecutor = ContextCompat.getMainExecutor(context)
+
+                    cameraController.setImageAnalysisAnalyzer(
+                        mainExecutor,
+                        MlKitAnalyzer(
+                            listOf(scanner),
+                            ImageAnalysis.COORDINATE_SYSTEM_ORIGINAL,
+                            mainExecutor
+                        ) { result ->
+                            if (isScannerPaused || currentBarcodeState is BarcodeScanUiState.LookingUp) {
+                                return@MlKitAnalyzer
+                            }
+                            val barcodes = result?.getValue(scanner).orEmpty()
+                            val code = barcodes.firstNotNullOfOrNull { item ->
+                                item.rawValue?.takeIf { it.isNotBlank() }
+                                    ?: item.displayValue?.takeIf { it.isNotBlank() }
+                            } ?: return@MlKitAnalyzer
+
+                            val now = System.currentTimeMillis()
+                            if (code != lastScannedCode || (now - lastScannedAtMs) > 4000L) {
+                                lastScannedCode = code
+                                lastScannedAtMs = now
+                                manualBarcode = code
+                                frozenPreviewBitmap = previewViewRef?.bitmap
+                                scannerPaused = true
+                                cameraController.clearImageAnalysisAnalyzer()
+                                onLookupBarcode(code, currentCategory)
+                            }
+                        }
+                    )
+                    cameraController.bindToLifecycle(lifecycleOwner)
+                    onDispose {
+                        cameraController.clearImageAnalysisAnalyzer()
+                        cameraController.unbind()
+                        scanner.close()
+                    }
                 }
             }
 
@@ -632,34 +830,106 @@ private fun BarcodeScannerSection(
                         PreviewView(ctx).apply {
                             scaleType = PreviewView.ScaleType.FILL_CENTER
                             controller = cameraController
+                            previewViewRef = this
+                        }
+                    },
+                    update = { view ->
+                        previewViewRef = view
+                        if (view.controller !== cameraController) {
+                            view.controller = cameraController
                         }
                     },
                     modifier = Modifier.fillMaxSize()
                 )
+
+                val capturedBitmap = frozenPreviewBitmap
+                if (scannerPaused) {
+                    if (capturedBitmap != null) {
+                        Image(
+                            bitmap = capturedBitmap.asImageBitmap(),
+                            contentDescription = appString(R.string.barcode_paused_badge),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.45f))
+                    )
+                }
 
                 // Viewfinder frame
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .size(width = 220.dp, height = 160.dp)
-                        .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(14.dp))
+                        .border(
+                            width = 2.dp,
+                            color = if (scannerPaused) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
+                            shape = RoundedCornerShape(14.dp)
+                        )
                 )
 
-                IconButton(
-                    onClick = {
-                        torchEnabled = !torchEnabled
-                        cameraController.enableTorch(torchEnabled)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(10.dp)
-                        .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
-                ) {
-                    Icon(
-                        imageVector = if (torchEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                        contentDescription = appString(R.string.barcode_toggle_torch),
-                        tint = Color.White
-                    )
+                if (scannerPaused) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PauseCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = appString(R.string.barcode_paused_badge),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = resumeScanner,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 14.dp)
+                            .testTag("resume_barcode_scanner_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(appString(R.string.barcode_resume_scanner))
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            torchEnabled = !torchEnabled
+                            cameraController.enableTorch(torchEnabled)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(50))
+                    ) {
+                        Icon(
+                            imageVector = if (torchEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                            contentDescription = appString(R.string.barcode_toggle_torch),
+                            tint = Color.White
+                        )
+                    }
                 }
             }
         } else {
@@ -712,7 +982,13 @@ private fun BarcodeScannerSection(
                     .testTag("manual_barcode_input")
             )
             Button(
-                onClick = { onLookupBarcode(manualBarcode, selectedCategory) },
+                onClick = {
+                    if (hasCameraPermission && !scannerPaused) {
+                        frozenPreviewBitmap = previewViewRef?.bitmap
+                        scannerPaused = true
+                    }
+                    onLookupBarcode(manualBarcode, selectedCategory)
+                },
                 enabled = manualBarcode.isNotBlank() && barcodeState !is BarcodeScanUiState.LookingUp,
                 modifier = Modifier.testTag("lookup_barcode_button")
             ) {
@@ -778,11 +1054,7 @@ private fun BarcodeScannerSection(
                             OutlinedButton(onClick = onOpenManualMeal) {
                                 Text(appString(R.string.action_add_manual))
                             }
-                            OutlinedButton(onClick = {
-                                lastScannedCode = ""
-                                lastScannedAtMs = 0L
-                                onResetBarcode()
-                            }) {
+                            OutlinedButton(onClick = resumeScanner) {
                                 Text(appString(R.string.barcode_scan_again))
                             }
                         }
@@ -825,14 +1097,17 @@ private fun BarcodeScannerSection(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedButton(onClick = {
-                                lastScannedCode = ""
-                                lastScannedAtMs = 0L
                                 onResetBarcode()
                                 if (manualBarcode.isNotBlank()) {
                                     onLookupBarcode(manualBarcode, selectedCategory)
                                 }
                             }) {
                                 Text(appString(R.string.action_retry))
+                            }
+                            if (scannerPaused) {
+                                OutlinedButton(onClick = resumeScanner) {
+                                    Text(appString(R.string.barcode_scan_again))
+                                }
                             }
                             if (!qrRaw.isNullOrBlank() && aiSettings.hasAnyConfiguredProvider) {
                                 Button(onClick = { onAnalyzeQrText(qrRaw, selectedCategory) }) {

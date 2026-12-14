@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
@@ -29,6 +28,7 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -80,16 +81,20 @@ fun CalorieRingCard(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "calorie_ring"
     )
+    val pctOfGoal = ((consumedKcal.toFloat() / safeTarget.toFloat()) * 100f).roundToInt().coerceAtLeast(0)
     val remaining = targetKcal - consumedKcal
     val isOver = remaining < 0
     val ringColor = if (isOver) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val ringAccent = if (isOver) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
     val trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val unitG = appString(R.string.unit_g)
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        tonalElevation = 1.dp
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
@@ -98,7 +103,7 @@ fun CalorieRingCard(
                 horizontalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 Box(
-                    modifier = Modifier.size(138.dp),
+                    modifier = Modifier.size(144.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.matchParentSize()) {
@@ -111,7 +116,7 @@ fun CalorieRingCard(
                             style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                         )
                         drawArc(
-                            color = ringColor,
+                            brush = Brush.sweepGradient(listOf(ringColor, ringAccent, ringColor)),
                             startAngle = -90f,
                             sweepAngle = 360f * animatedProgress,
                             useCenter = false,
@@ -129,6 +134,18 @@ fun CalorieRingCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        ) {
+                            Text(
+                                text = appString(R.string.calorie_goal_pct, pctOfGoal),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                 }
 
@@ -152,12 +169,12 @@ fun CalorieRingCard(
                     ) {
                         MiniNutrientChip(
                             label = appString(R.string.nutrient_fiber),
-                            value = "${fiberG.roundToInt()}g",
+                            value = "${fiberG.roundToInt()} $unitG",
                             modifier = Modifier.weight(1f)
                         )
                         MiniNutrientChip(
                             label = appString(R.string.nutrient_sugar),
-                            value = "${sugarG.roundToInt()}g",
+                            value = "${sugarG.roundToInt()} $unitG",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -165,10 +182,12 @@ fun CalorieRingCard(
             }
 
             Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MacroProgressColumn(
                     label = appString(R.string.macro_protein),
@@ -245,17 +264,18 @@ fun MacroProgressColumn(
     modifier: Modifier = Modifier
 ) {
     val safeTarget = target.coerceAtLeast(1)
+    val unitG = appString(R.string.unit_g)
     val progress by animateFloatAsState(
         targetValue = (consumed.toFloat() / safeTarget.toFloat()).coerceIn(0f, 1f),
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "macro_$label"
     )
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -263,23 +283,25 @@ fun MacroProgressColumn(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(CircleShape),
+                color = color,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            Spacer(modifier = Modifier.height(5.dp))
+            Text(
+                text = "${consumed.roundToInt()} / $target $unitG",
+                style = TabularNumberSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-                .clip(CircleShape),
-            color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "${consumed.roundToInt()} / ${target}g",
-            style = TabularNumberSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 
@@ -287,16 +309,21 @@ fun MacroProgressColumn(
 fun MealSummaryCard(
     meal: MealWithItems,
     onEdit: () -> Unit,
-    onDuplicate: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val unitG = appString(R.string.unit_g)
+    val unitKcal = appString(R.string.unit_kcal)
+    val shortP = appString(R.string.macro_short_p)
+    val shortC = appString(R.string.macro_short_c)
+    val shortF = appString(R.string.macro_short_f)
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .testTag("meal_card_${meal.id}"),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
         ),
@@ -348,11 +375,17 @@ fun MealSummaryCard(
                         )
                     }
                 }
-                Text(
-                    text = "${meal.totalCalories.roundToInt()} ${appString(R.string.unit_kcal)}",
-                    style = TabularNumberMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                ) {
+                    Text(
+                        text = "${meal.totalCalories.roundToInt()} $unitKcal",
+                        style = TabularNumberMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
 
             if (meal.items.isNotEmpty()) {
@@ -365,7 +398,7 @@ fun MealSummaryCard(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "• ${item.name} (${item.quantityGrams.roundToInt()}g)",
+                            text = "• ${item.name} (${item.quantityGrams.roundToInt()} $unitG)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -374,7 +407,7 @@ fun MealSummaryCard(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${item.calories.roundToInt()} kcal",
+                            text = "${item.calories.roundToInt()} $unitKcal",
                             style = TabularNumberSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -397,29 +430,29 @@ fun MealSummaryCard(
                         MaterialTheme.colorScheme.surfaceContainerLow,
                         RoundedCornerShape(10.dp)
                     )
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "P ${meal.totalProteinG.roundToInt()}g",
+                    text = "$shortP ${meal.totalProteinG.roundToInt()}$unitG",
                     style = TabularNumberSmall,
                     color = MacroProteinColor,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "C ${meal.totalCarbsG.roundToInt()}g",
+                    text = "$shortC ${meal.totalCarbsG.roundToInt()}$unitG",
                     style = TabularNumberSmall,
                     color = MacroCarbsColor,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "F ${meal.totalFatG.roundToInt()}g",
+                    text = "$shortF ${meal.totalFatG.roundToInt()}$unitG",
                     style = TabularNumberSmall,
                     color = MacroFatColor,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "${appString(R.string.nutrient_fiber)} ${meal.totalFiberG.roundToInt()}g",
+                    text = "${appString(R.string.nutrient_fiber)} ${meal.totalFiberG.roundToInt()}$unitG",
                     style = TabularNumberSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -435,13 +468,6 @@ fun MealSummaryCard(
                         imageVector = if (meal.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = appString(R.string.action_favorite),
                         tint = if (meal.isFavorite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onDuplicate) {
-                    Icon(
-                        imageVector = Icons.Filled.ContentCopy,
-                        contentDescription = appString(R.string.action_duplicate),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IconButton(onClick = onEdit) {

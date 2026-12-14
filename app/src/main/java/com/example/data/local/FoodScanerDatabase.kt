@@ -10,6 +10,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -96,24 +98,84 @@ interface WeightEntryDao {
     suspend fun clearAllWeights()
 }
 
+@Dao
+interface SavedFoodDao {
+    @Query("SELECT * FROM saved_foods ORDER BY createdAtEpochMs DESC")
+    fun observeAllSavedFoods(): Flow<List<SavedFoodEntity>>
+
+    @Query("SELECT * FROM saved_foods ORDER BY createdAtEpochMs DESC")
+    suspend fun getAllSavedFoodsOnce(): List<SavedFoodEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSavedFood(food: SavedFoodEntity): Long
+
+    @Query("DELETE FROM saved_foods WHERE id = :id")
+    suspend fun deleteSavedFoodById(id: Long)
+
+    @Query("DELETE FROM saved_foods")
+    suspend fun clearAllSavedFoods()
+}
+
 @Database(
     entities = [
         UserProfileEntity::class,
         MealEntity::class,
         FoodItemEntity::class,
-        WeightEntryEntity::class
+        WeightEntryEntity::class,
+        SavedFoodEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class FoodScanerDatabase : RoomDatabase() {
     abstract fun userProfileDao(): UserProfileDao
     abstract fun mealDao(): MealDao
     abstract fun weightEntryDao(): WeightEntryDao
+    abstract fun savedFoodDao(): SavedFoodDao
 
     companion object {
         @Volatile
         private var INSTANCE: FoodScanerDatabase? = null
+
+        val MIGRATION_1_2: Migration = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `saved_foods` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `normalizedKey` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `brand` TEXT NOT NULL,
+                        `ingredients` TEXT NOT NULL,
+                        `cookingMethod` TEXT NOT NULL,
+                        `quantityGrams` REAL NOT NULL,
+                        `calories` REAL NOT NULL,
+                        `proteinG` REAL NOT NULL,
+                        `carbsG` REAL NOT NULL,
+                        `fatG` REAL NOT NULL,
+                        `saturatedFatG` REAL NOT NULL,
+                        `fiberG` REAL NOT NULL,
+                        `sugarG` REAL NOT NULL,
+                        `sodiumMg` REAL NOT NULL,
+                        `isVerifiedNutrition` INTEGER NOT NULL,
+                        `barcode` TEXT,
+                        `baseCaloriesPer100g` REAL,
+                        `baseProteinPer100g` REAL,
+                        `baseCarbsPer100g` REAL,
+                        `baseFatPer100g` REAL,
+                        `baseSatFatPer100g` REAL,
+                        `baseFiberPer100g` REAL,
+                        `baseSugarPer100g` REAL,
+                        `baseSodiumMgPer100g` REAL,
+                        `createdAtEpochMs` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_saved_foods_normalizedKey` ON `saved_foods` (`normalizedKey`)"
+                )
+            }
+        }
 
         fun getInstance(context: Context): FoodScanerDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -121,7 +183,10 @@ abstract class FoodScanerDatabase : RoomDatabase() {
                     context.applicationContext,
                     FoodScanerDatabase::class.java,
                     "foodscaner_nutrition.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

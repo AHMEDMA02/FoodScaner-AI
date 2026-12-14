@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -17,10 +18,13 @@ import com.example.data.model.ActivityLevel
 import com.example.data.model.AppLanguage
 import com.example.data.model.FitnessGoal
 import com.example.data.model.MealCategory
+import com.example.data.model.UnitSystem
 import com.example.data.remote.AiProviderError
+import com.example.domain.NutritionCalculator
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 val LocalAppResources = staticCompositionLocalOf<Resources> {
     error("LocalAppResources not provided")
@@ -50,6 +54,7 @@ fun ProvideAppLocalization(
     CompositionLocalProvider(
         LocalAppResources provides localizedContext.resources,
         LocalAppLanguage provides language,
+        LocalConfiguration provides localizedContext.resources.configuration,
         LocalLayoutDirection provides direction,
         content = content
     )
@@ -78,6 +83,26 @@ fun localizedTimeText(epochMs: Long): String {
     val locale = remember(lang) { Locale(lang.code) }
     val formatter = remember(locale) { SimpleDateFormat("HH:mm", locale) }
     return formatter.format(Date(epochMs))
+}
+
+@Composable
+fun localizedWeightText(weightKg: Double, unitSystem: UnitSystem): String {
+    val (value, unitRes) = if (unitSystem == UnitSystem.METRIC) {
+        weightKg to R.string.unit_kg
+    } else {
+        NutritionCalculator.kgToLbs(weightKg) to R.string.unit_lb
+    }
+    return "${String.format(Locale.US, "%.1f", value)} ${appString(unitRes)}"
+}
+
+@Composable
+fun localizedHeightText(heightCm: Double, unitSystem: UnitSystem): String {
+    return if (unitSystem == UnitSystem.METRIC) {
+        "${heightCm.roundToInt()} ${appString(R.string.unit_cm)}"
+    } else {
+        val totalInches = NutritionCalculator.cmToInches(heightCm).roundToInt()
+        appString(R.string.unit_ft_in, totalInches / 12, totalInches % 12)
+    }
 }
 
 @Composable

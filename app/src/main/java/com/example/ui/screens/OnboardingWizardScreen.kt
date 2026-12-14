@@ -55,6 +55,7 @@ import com.example.ui.components.activityLevelLabel
 import com.example.ui.components.appString
 import com.example.ui.components.fitnessGoalLabel
 import com.example.ui.theme.TabularNumberMedium
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -227,13 +228,13 @@ private fun ProfileOnboardingStep(
     var customFat by remember { mutableStateOf("80") }
 
     val age = ageText.toIntOrNull()?.coerceIn(13, 100) ?: 28
-    val heightCm = heightInput.toDoubleOrNull()?.let {
+    val heightCm = heightInput.replace(',', '.').toDoubleOrNull()?.let {
         if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.inchesToCm(it)
     }?.coerceIn(100.0, 240.0) ?: 175.0
-    val weightKg = weightInput.toDoubleOrNull()?.let {
+    val weightKg = weightInput.replace(',', '.').toDoubleOrNull()?.let {
         if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.lbsToKg(it)
     }?.coerceIn(30.0, 300.0) ?: 75.0
-    val targetKg = targetWeightInput.toDoubleOrNull()?.let {
+    val targetKg = targetWeightInput.replace(',', '.').toDoubleOrNull()?.let {
         if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.lbsToKg(it)
     }?.coerceIn(30.0, 300.0) ?: weightKg
 
@@ -282,8 +283,8 @@ private fun ProfileOnboardingStep(
                     if (unitSystem != UnitSystem.METRIC) {
                         unitSystem = UnitSystem.METRIC
                         heightInput = heightCm.roundToInt().toString()
-                        weightInput = "%.1f".format(weightKg)
-                        targetWeightInput = "%.1f".format(targetKg)
+                        weightInput = String.format(Locale.US, "%.1f", weightKg)
+                        targetWeightInput = String.format(Locale.US, "%.1f", targetKg)
                     }
                 },
                 label = { Text(appString(R.string.units_metric)) }
@@ -294,8 +295,8 @@ private fun ProfileOnboardingStep(
                     if (unitSystem != UnitSystem.IMPERIAL) {
                         unitSystem = UnitSystem.IMPERIAL
                         heightInput = NutritionCalculator.cmToInches(heightCm).roundToInt().toString()
-                        weightInput = "%.1f".format(NutritionCalculator.kgToLbs(weightKg))
-                        targetWeightInput = "%.1f".format(NutritionCalculator.kgToLbs(targetKg))
+                        weightInput = String.format(Locale.US, "%.1f", NutritionCalculator.kgToLbs(weightKg))
+                        targetWeightInput = String.format(Locale.US, "%.1f", NutritionCalculator.kgToLbs(targetKg))
                     }
                 },
                 label = { Text(appString(R.string.units_imperial)) }
@@ -493,7 +494,10 @@ private fun ProfileOnboardingStep(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "$finalCalories kcal • P ${finalProtein}g • C ${finalCarbs}g • F ${finalFat}g",
+                    text = "$finalCalories ${appString(R.string.unit_kcal)} • " +
+                        "${appString(R.string.macro_short_p)} $finalProtein${appString(R.string.unit_g)} • " +
+                        "${appString(R.string.macro_short_c)} $finalCarbs${appString(R.string.unit_g)} • " +
+                        "${appString(R.string.macro_short_f)} $finalFat${appString(R.string.unit_g)}",
                     style = TabularNumberMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -515,7 +519,7 @@ private fun ProfileOnboardingStep(
                         heightCm = heightCm,
                         currentWeightKg = weightKg,
                         startingWeightKg = weightKg,
-                        bodyFatPercent = bodyFatInput.toDoubleOrNull()?.takeIf { it in 3.0..70.0 },
+                        bodyFatPercent = bodyFatInput.replace(',', '.').toDoubleOrNull()?.takeIf { it in 3.0..70.0 },
                         activityLevel = activityLevel,
                         fitnessGoal = fitnessGoal,
                         targetWeightKg = targetKg,

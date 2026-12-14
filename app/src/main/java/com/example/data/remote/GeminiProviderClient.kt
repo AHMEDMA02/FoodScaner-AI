@@ -50,47 +50,24 @@ class GeminiProviderClient(
                     }
                 }
 
-                // Step 2: Verify multimodal (text + image) input support via tiny 64x64 probe
+                // Step 2: Verify multimodal (text + image) input support via 128x128 probe
                 val (probeMime, probeB64) = AiFoodJsonParser.createProbeJpegBase64()
-                val probeBody = JSONObject().apply {
-                    put("contents", JSONArray().apply {
-                        put(JSONObject().apply {
-                            put("parts", JSONArray().apply {
-                                put(JSONObject().put("text", "Reply with the word OK."))
-                                put(JSONObject().apply {
-                                    put("inline_data", JSONObject().apply {
-                                        put("mime_type", probeMime)
-                                        put("data", probeB64)
-                                    })
-                                })
-                            })
-                        })
-                    })
-                    put("generationConfig", JSONObject().apply {
-                        put("maxOutputTokens", 128)
-                        put("temperature", 0.0)
-                    })
+                val disableThinking = cleanModel.contains("2.5")
+                var resp = executeProbe(cleanKey, cleanModel, probeMime, probeB64, disableThinking)
+                if (!resp.isSuccessful && disableThinking && resp.code == 400) {
+                    resp = executeProbe(cleanKey, cleanModel, probeMime, probeB64, false)
                 }
 
-                val generateReq = Request.Builder()
-                    .url("$normalizedBaseUrl/models/$cleanModel:generateContent")
-                    .header("x-goog-api-key", cleanKey)
-                    .post(probeBody.toString().toRequestBody(jsonMediaType))
-                    .build()
-
-                httpClient.newCall(generateReq).execute().use { resp ->
-                    val bodyStr = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        return@withContext AiConnectionTestResult.Failed(
-                            mapHttpError(resp.code, bodyStr)
-                        )
-                    }
-                    AiConnectionTestResult.Verified(
-                        provider = AiProviderType.GEMINI,
-                        modelName = cleanModel,
-                        multimodalVerified = true
+                if (!resp.isSuccessful) {
+                    return@withContext AiConnectionTestResult.Failed(
+                        mapHttpError(resp.code, resp.body)
                     )
                 }
+                AiConnectionTestResult.Verified(
+                    provider = AiProviderType.GEMINI,
+                    modelName = cleanModel,
+                    multimodalVerified = true
+                )
             } catch (e: IOException) {
                 AiConnectionTestResult.Failed(
                     AiProviderError(
@@ -101,6 +78,51 @@ class GeminiProviderClient(
                 )
             }
         }
+
+    private fun executeProbe(
+        cleanKey: String,
+        cleanModel: String,
+        probeMime: String,
+        probeB64: String,
+        disableThinking: Boolean
+    ): RawResponse {
+        val probeBody = JSONObject().apply {
+            put("contents", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("parts", JSONArray().apply {
+                        put(JSONObject().put("text", "Reply with the word OK."))
+                        put(JSONObject().apply {
+                            put("inline_data", JSONObject().apply {
+                                put("mime_type", probeMime)
+                                put("data", probeB64)
+                            })
+                        })
+                    })
+                })
+            })
+            put("generationConfig", JSONObject().apply {
+                put("maxOutputTokens", 256)
+                put("temperature", 0.0)
+                if (disableThinking) {
+                    put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+                }
+            })
+        }
+
+        val generateReq = Request.Builder()
+            .url("$normalizedBaseUrl/models/$cleanModel:generateContent")
+            .header("x-goog-api-key", cleanKey)
+            .post(probeBody.toString().toRequestBody(jsonMediaType))
+            .build()
+
+        return httpClient.newCall(generateReq).execute().use { resp ->
+            RawResponse(
+                code = resp.code,
+                isSuccessful = resp.isSuccessful,
+                body = resp.body?.string().orEmpty()
+            )
+        }
+    }
 
     suspend fun analyzeFood(
         apiKey: String,
@@ -124,23 +146,56 @@ class GeminiProviderClient(
             clarificationNote = clarificationNote,
             languageLabel = languageLabel
         )
+        val is25Model = cleanModel.contains("2.5")
 
         try {
+            // Attempt 1: Full structured schema + bounded/zero thinking budget for Gemini 2.5 Flash
             var response = executeGenerateContent(
                 cleanKey = cleanKey,
                 cleanModel = cleanModel,
                 prompt = prompt,
                 imageBase64Jpeg = imageBase64Jpeg,
-                useJsonSchema = true
+                useJsonSchema = true,
+                useJsonMimeType = true,
+                disableThinking = is25Model
             )
 
-            if (!response.isSuccessful && response.code == 400 && shouldRetryWithoutSchema(response.body)) {
+            // Attempt 2: Retry without thinkingConfig if model (e.g. 2.5 Pro) rejects thinkingBudget = 0
+            if (!response.isSuccessful && response.code == 400 && is25Model) {
                 response = executeGenerateContent(
                     cleanKey = cleanKey,
                     cleanModel = cleanModel,
                     prompt = prompt,
                     imageBase64Jpeg = imageBase64Jpeg,
-                    useJsonSchema = false
+                    useJsonSchema = true,
+                    useJsonMimeType = true,
+                    disableThinking = false
+                )
+            }
+
+            // Attempt 3: Retry with JSON MIME type only (without strict responseSchema)
+            if (!response.isSuccessful && response.code == 400) {
+                response = executeGenerateContent(
+                    cleanKey = cleanKey,
+                    cleanModel = cleanModel,
+                    prompt = prompt,
+                    imageBase64Jpeg = imageBase64Jpeg,
+                    useJsonSchema = false,
+                    useJsonMimeType = true,
+                    disableThinking = false
+                )
+            }
+
+            // Attempt 4: Plain prompt mode without JSON mode config
+            if (!response.isSuccessful && response.code == 400) {
+                response = executeGenerateContent(
+                    cleanKey = cleanKey,
+                    cleanModel = cleanModel,
+                    prompt = prompt,
+                    imageBase64Jpeg = imageBase64Jpeg,
+                    useJsonSchema = false,
+                    useJsonMimeType = false,
+                    disableThinking = false
                 )
             }
 
@@ -188,7 +243,9 @@ class GeminiProviderClient(
         cleanModel: String,
         prompt: String,
         imageBase64Jpeg: String?,
-        useJsonSchema: Boolean
+        useJsonSchema: Boolean,
+        useJsonMimeType: Boolean,
+        disableThinking: Boolean
     ): RawResponse {
         val parts = JSONArray().apply {
             put(JSONObject().put("text", prompt))
@@ -204,10 +261,15 @@ class GeminiProviderClient(
 
         val genConfig = JSONObject().apply {
             put("temperature", 0.2)
-            put("maxOutputTokens", 4096)
-            if (useJsonSchema) {
+            put("maxOutputTokens", 8192)
+            if (disableThinking) {
+                put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            }
+            if (useJsonMimeType) {
                 put("responseMimeType", "application/json")
-                put("responseSchema", buildResponseSchema())
+                if (useJsonSchema) {
+                    put("responseSchema", buildResponseSchema())
+                }
             }
         }
 
@@ -231,15 +293,6 @@ class GeminiProviderClient(
                 body = resp.body?.string().orEmpty()
             )
         }
-    }
-
-    private fun shouldRetryWithoutSchema(body: String): Boolean {
-        val lower = body.lowercase()
-        return lower.contains("responseschema") ||
-            lower.contains("response_schema") ||
-            lower.contains("responsemimetype") ||
-            lower.contains("response_mime_type") ||
-            lower.contains("json mode")
     }
 
     internal data class CandidateExtraction(
@@ -269,7 +322,6 @@ class GeminiProviderClient(
             if (parts != null) {
                 for (i in 0 until parts.length()) {
                     val part = parts.optJSONObject(i) ?: continue
-                    // Skip Gemini 2.5 thinking summary parts so reasoning text never corrupts JSON parsing
                     if (part.optBoolean("thought", false)) continue
                     val piece = AiFoodJsonParser.safeOptString(part, "text")
                     if (piece.isNotEmpty()) {
@@ -370,7 +422,7 @@ class GeminiProviderClient(
             provider = AiProviderType.GEMINI,
             kind = kind,
             httpCode = code,
-            detail = detail.take(220)
+            detail = detail.take(320)
         )
     }
 

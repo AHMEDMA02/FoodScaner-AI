@@ -14,9 +14,10 @@ object HttpClientProvider {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
             .writeTimeout(45, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val req = chain.request().newBuilder()
-                    .header("User-Agent", "FoodScanerAI/1.0 (Android)")
+                    .header("User-Agent", "FoodScanerAI/1.0 (https://foodscaner.app; support@foodscaner.app)")
                     .build()
                 chain.proceed(req)
             }

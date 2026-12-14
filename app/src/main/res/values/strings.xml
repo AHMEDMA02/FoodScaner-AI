@@ -7,9 +7,18 @@
     <string name="nav_profile">Profile</string>
 
     <string name="unit_kcal">kcal</string>
+    <string name="unit_g">g</string>
+    <string name="unit_mg">mg</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_ft_in">%1$dft %2$din</string>
     <string name="macro_protein">Protein</string>
     <string name="macro_carbs">Carbs</string>
     <string name="macro_fat">Fat</string>
+    <string name="macro_short_p">P</string>
+    <string name="macro_short_c">C</string>
+    <string name="macro_short_f">F</string>
     <string name="macro_protein_g">Protein (g)</string>
     <string name="macro_carbs_g">Carbs (g)</string>
     <string name="macro_fat_g">Fat (g)</string>
@@ -48,7 +57,6 @@
     <string name="action_back">Back</string>
     <string name="action_retry">Retry</string>
     <string name="action_edit">Edit</string>
-    <string name="action_duplicate">Duplicate</string>
     <string name="action_favorite">Favorite</string>
     <string name="action_delete">Delete</string>
     <string name="action_configure">Configure</string>
@@ -234,4 +242,27 @@
     <string name="err_ai_network">Network connection error. Check your internet access and try again.</string>
     <string name="err_ai_unavailable">AI provider is temporarily unavailable.</string>
     <string name="err_ai_bad_response">Received an unexpected AI response format. Please retry.</string>
+
+    <string name="history_7d_short">7d</string>
+    <string name="history_30d_short">30d</string>
+    <string name="weight_initial_note">Initial weight</string>
+    <string name="barcode_serving_prefix">Serving: %1$s</string>
+    <string name="default_meal_title">Meal</string>
+    <string name="items_count_short">%1$d items</string>
+    <string name="date_pick_calendar">Pick date</string>
+    <string name="date_hour_minus">-1h</string>
+    <string name="date_hour_plus">+1h</string>
+    <string name="saved_foods_title">Saved Foods</string>
+    <string name="saved_foods_tab">Saved</string>
+    <string name="saved_foods_search_hint">Search saved foods…</string>
+    <string name="saved_foods_empty_title">No saved foods yet</string>
+    <string name="saved_foods_empty_body">Every unique food item you save in a meal is automatically kept here for one-tap reuse without duplicates.</string>
+    <string name="saved_foods_no_matches">No matching saved foods</string>
+    <string name="saved_foods_add_to_meal">Add from Saved</string>
+    <string name="saved_foods_pick_title">Pick a Saved Food</string>
+    <string name="barcode_paused_badge">Scanner paused • Code detected</string>
+    <string name="barcode_resume_scanner">Resume Camera / Scan Again</string>
+    <string name="calorie_goal_pct">%1$d%% of goal</string>
+    <string name="quick_actions_title">Quick Log</string>
+    <string name="loading_workspace">Loading your nutrition log…</string>
 </resources>

@@ -36,32 +36,37 @@ class NvidiaProviderClient(
             }
 
             val (probeMime, probeB64) = AiFoodJsonParser.createProbeJpegBase64()
-            val includeThinkingDisable = isNemotronModel(cleanModel)
 
             try {
-                val firstPayload = buildTestPayload(
+                // Attempt 1: Standard NIM multimodal OpenAI payload (no brittle extra kwargs, NIM-friendly sampling)
+                val primaryPayload = buildTestPayload(
                     model = cleanModel,
                     includeImage = true,
                     mimeType = probeMime,
                     imageBase64 = probeB64,
-                    disableThinking = includeThinkingDisable
+                    minimal = false
                 )
+                var response = executeChatCompletion(cleanKey, primaryPayload)
 
-                var response = executeChatCompletion(cleanKey, firstPayload)
-                if (!response.isSuccessful && includeThinkingDisable && shouldRetryWithoutChatTemplate(response.code, response.body)) {
-                    val retryPayload = buildTestPayload(
+                // Attempt 2: Minimal multimodal payload without optional sampling parameters if rejected with 400/422
+                if (!response.isSuccessful && (response.code == 400 || response.code == 422)) {
+                    val minimalImagePayload = buildTestPayload(
                         model = cleanModel,
                         includeImage = true,
                         mimeType = probeMime,
                         imageBase64 = probeB64,
-                        disableThinking = false
+                        minimal = true
                     )
-                    response = executeChatCompletion(cleanKey, retryPayload)
+                    val retryResp = executeChatCompletion(cleanKey, minimalImagePayload)
+                    if (retryResp.isSuccessful || (retryResp.code != 400 && retryResp.code != 422)) {
+                        response = retryResp
+                    }
                 }
 
                 if (response.isSuccessful) {
                     val hasChoices = runCatching {
-                        (JSONObject(response.body).optJSONArray("choices")?.length() ?: 0) > 0
+                        val obj = JSONObject(response.body)
+                        (obj.optJSONArray("choices")?.length() ?: 0) > 0 || obj.has("id")
                     }.getOrDefault(false)
                     if (hasChoices) {
                         return@withContext AiConnectionTestResult.Verified(
@@ -80,14 +85,14 @@ class NvidiaProviderClient(
                     )
                 }
 
-                // If multimodal 400/422 failed, verify whether text-only works to report an accurate error
+                // Attempt 3: Check if text-only works when multimodal 400/422 failed to distinguish vision vs auth/model error
                 if (response.code == 400 || response.code == 422) {
                     val textPayload = buildTestPayload(
                         model = cleanModel,
                         includeImage = false,
                         mimeType = probeMime,
                         imageBase64 = probeB64,
-                        disableThinking = false
+                        minimal = true
                     )
                     val textResp = executeChatCompletion(cleanKey, textPayload)
                     if (textResp.isSuccessful) {
@@ -139,17 +144,33 @@ class NvidiaProviderClient(
                 model = cleanModel,
                 prompt = prompt,
                 imageBase64Jpeg = imageBase64Jpeg,
-                disableThinking = disableThinking
+                disableThinking = disableThinking,
+                minimal = false
             )
             var response = executeChatCompletion(cleanKey, payload)
-            if (!response.isSuccessful && disableThinking && shouldRetryWithoutChatTemplate(response.code, response.body)) {
+
+            // Retry without chat_template_kwargs on any 400/422 rejection
+            if (!response.isSuccessful && disableThinking && (response.code == 400 || response.code == 422)) {
                 val retryPayload = buildAnalysisPayload(
                     model = cleanModel,
                     prompt = prompt,
                     imageBase64Jpeg = imageBase64Jpeg,
-                    disableThinking = false
+                    disableThinking = false,
+                    minimal = false
                 )
                 response = executeChatCompletion(cleanKey, retryPayload)
+            }
+
+            // Final minimal payload retry on 400/422 (omits optional sampling kwargs)
+            if (!response.isSuccessful && (response.code == 400 || response.code == 422)) {
+                val minimalPayload = buildAnalysisPayload(
+                    model = cleanModel,
+                    prompt = prompt,
+                    imageBase64Jpeg = imageBase64Jpeg,
+                    disableThinking = false,
+                    minimal = true
+                )
+                response = executeChatCompletion(cleanKey, minimalPayload)
             }
 
             if (!response.isSuccessful) {
@@ -196,7 +217,7 @@ class NvidiaProviderClient(
         includeImage: Boolean,
         mimeType: String,
         imageBase64: String,
-        disableThinking: Boolean
+        minimal: Boolean
     ): JSONObject {
         val content: Any = if (includeImage) {
             JSONArray().apply {
@@ -222,11 +243,11 @@ class NvidiaProviderClient(
                     put("content", content)
                 })
             })
-            put("max_tokens", 256)
-            put("temperature", 0.0)
-            put("stream", false)
-            if (disableThinking) {
-                put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
+            put("max_tokens", 512)
+            if (!minimal) {
+                put("temperature", 0.6)
+                put("top_p", 0.95)
+                put("stream", false)
             }
         }
     }
@@ -235,7 +256,8 @@ class NvidiaProviderClient(
         model: String,
         prompt: String,
         imageBase64Jpeg: String?,
-        disableThinking: Boolean
+        disableThinking: Boolean,
+        minimal: Boolean
     ): JSONObject {
         val contentField: Any = if (!imageBase64Jpeg.isNullOrBlank()) {
             JSONArray().apply {
@@ -263,9 +285,12 @@ class NvidiaProviderClient(
                 })
             })
             put("max_tokens", 4096)
-            put("temperature", 0.2)
-            put("stream", false)
-            if (disableThinking) {
+            if (!minimal) {
+                put("temperature", 0.2)
+                put("top_p", 0.95)
+                put("stream", false)
+            }
+            if (disableThinking && !minimal) {
                 put("chat_template_kwargs", JSONObject().put("enable_thinking", false))
             }
         }
@@ -298,15 +323,6 @@ class NvidiaProviderClient(
     private fun isNemotronModel(model: String): Boolean =
         model.contains("nemotron", ignoreCase = true)
 
-    private fun shouldRetryWithoutChatTemplate(code: Int, body: String): Boolean {
-        if (code != 400 && code != 422) return false
-        val lower = body.lowercase()
-        return lower.contains("chat_template_kwargs") ||
-            lower.contains("extra_forbidden") ||
-            lower.contains("unexpected keyword") ||
-            lower.contains("additional properties")
-    }
-
     internal fun extractMessageContent(rawJson: String): String? {
         return runCatching {
             val root = JSONObject(rawJson)
@@ -331,11 +347,15 @@ class NvidiaProviderClient(
                 }.trim()
                 else -> ""
             }
+            val reasoning = AiFoodJsonParser.safeOptString(msg, "reasoning_content")
 
-            if (textFromContent.isNotEmpty()) {
-                textFromContent
-            } else {
-                AiFoodJsonParser.safeOptString(msg, "reasoning_content").ifBlank { null }
+            when {
+                textFromContent.isNotEmpty() && AiFoodJsonParser.extractJsonObject(textFromContent) != null ->
+                    textFromContent
+                reasoning.isNotEmpty() && AiFoodJsonParser.extractJsonObject(reasoning) != null ->
+                    reasoning
+                textFromContent.isNotEmpty() -> textFromContent
+                else -> reasoning.ifBlank { null }
             }
         }.getOrNull()
     }
@@ -357,16 +377,19 @@ class NvidiaProviderClient(
         val kind = when {
             code == 401 || code == 403 || lower.contains("unauthorized") || lower.contains("invalid api key") ->
                 AiProviderError.Kind.INVALID_KEY
-            code == 404 || (lower.contains("model") && lower.contains("not found")) ->
+            code == 404 || (lower.contains("model") && (lower.contains("not found") || lower.contains("does not exist"))) ->
                 AiProviderError.Kind.UNSUPPORTED_MODEL
             (code == 400 || code == 422) && (
                 lower.contains("image") ||
                     lower.contains("vision") ||
                     lower.contains("multimodal") ||
-                    lower.contains("pixel")
+                    lower.contains("pixel") ||
+                    lower.contains("media")
                 ) -> AiProviderError.Kind.IMAGE_NOT_SUPPORTED
-            code == 400 || code == 422 ->
+            (code == 400 || code == 422) && lower.contains("model") ->
                 AiProviderError.Kind.UNSUPPORTED_MODEL
+            code == 400 || code == 422 ->
+                AiProviderError.Kind.INVALID_AI_RESPONSE
             code == 429 || code == 402 || lower.contains("quota") || lower.contains("credit") || lower.contains("rate") ->
                 AiProviderError.Kind.QUOTA_EXHAUSTED
             code >= 500 ->
@@ -379,7 +402,7 @@ class NvidiaProviderClient(
             provider = AiProviderType.NVIDIA,
             kind = kind,
             httpCode = code,
-            detail = detail.take(220)
+            detail = detail.take(320)
         )
     }
 }

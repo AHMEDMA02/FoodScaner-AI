@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -10,14 +11,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -25,7 +31,11 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -34,9 +44,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,21 +64,27 @@ import com.example.R
 import com.example.data.model.FoodItemModel
 import com.example.data.model.FoodSourceType
 import com.example.data.model.MealCategory
+import com.example.data.model.SavedFoodModel
+import com.example.domain.NutritionCalculator
 import com.example.ui.MealDraft
 import com.example.ui.theme.TabularNumberMedium
 import com.example.ui.theme.TabularNumberSmall
 import java.util.Calendar
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MealReviewSheet(
     draft: MealDraft,
+    savedFoods: List<SavedFoodModel> = emptyList(),
     onUpdateDraft: ((MealDraft) -> MealDraft) -> Unit,
     onConfirmSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var showSavedPicker by remember { mutableStateOf(false) }
+
     val totalKcal = draft.items.sumOf { it.calories }
     val totalP = draft.items.sumOf { it.proteinG }
     val totalC = draft.items.sumOf { it.carbsG }
@@ -74,6 +92,27 @@ fun MealReviewSheet(
     val totalFiber = draft.items.sumOf { it.fiberG }
     val totalSugar = draft.items.sumOf { it.sugarG }
     val totalSodium = draft.items.sumOf { it.sodiumMg }
+
+    val unitG = appString(R.string.unit_g)
+    val unitMg = appString(R.string.unit_mg)
+    val unitKcal = appString(R.string.unit_kcal)
+    val shortP = appString(R.string.macro_short_p)
+    val shortC = appString(R.string.macro_short_c)
+    val shortF = appString(R.string.macro_short_f)
+
+    if (showSavedPicker) {
+        SavedFoodPickerDialog(
+            savedFoods = savedFoods,
+            onPick = { picked ->
+                onUpdateDraft { current ->
+                    val cleanedExisting = current.items.filter { it.name.isNotBlank() || it.calories > 0.0 }
+                    current.copy(items = cleanedExisting + picked.toFoodItemModel())
+                }
+                showSavedPicker = false
+            },
+            onDismiss = { showSavedPicker = false }
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -225,17 +264,19 @@ fun MealReviewSheet(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Text(
-                                    text = "${totalKcal.roundToInt()} ${appString(R.string.unit_kcal)}",
+                                    text = "${totalKcal.roundToInt()} $unitKcal",
                                     style = TabularNumberMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "P ${totalP.roundToInt()}g  •  C ${totalC.roundToInt()}g  •  F ${totalF.roundToInt()}g  •  " +
-                                    "${appString(R.string.nutrient_fiber)} ${totalFiber.roundToInt()}g  •  " +
-                                    "${appString(R.string.nutrient_sugar)} ${totalSugar.roundToInt()}g  •  " +
-                                    "${appString(R.string.nutrient_sodium)} ${totalSodium.roundToInt()}mg",
+                                text = "$shortP ${totalP.roundToInt()}$unitG  •  " +
+                                    "$shortC ${totalC.roundToInt()}$unitG  •  " +
+                                    "$shortF ${totalF.roundToInt()}$unitG  •  " +
+                                    "${appString(R.string.nutrient_fiber)} ${totalFiber.roundToInt()}$unitG  •  " +
+                                    "${appString(R.string.nutrient_sugar)} ${totalSugar.roundToInt()}$unitG  •  " +
+                                    "${appString(R.string.nutrient_sodium)} ${totalSodium.roundToInt()}$unitMg",
                                 style = TabularNumberSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -265,32 +306,50 @@ fun MealReviewSheet(
                 }
 
                 item {
-                    OutlinedButton(
-                        onClick = {
-                            onUpdateDraft { current ->
-                                current.copy(
-                                    items = current.items + FoodItemModel(
-                                        name = "",
-                                        quantityGrams = 100.0,
-                                        calories = 0.0,
-                                        proteinG = 0.0,
-                                        carbsG = 0.0,
-                                        fatG = 0.0,
-                                        saturatedFatG = 0.0,
-                                        fiberG = 0.0,
-                                        sugarG = 0.0,
-                                        sodiumMg = 0.0
-                                    )
-                                )
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("add_food_item_button")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(appString(R.string.review_add_item))
+                        OutlinedButton(
+                            onClick = {
+                                onUpdateDraft { current ->
+                                    current.copy(
+                                        items = current.items + FoodItemModel(
+                                            name = "",
+                                            quantityGrams = 100.0,
+                                            calories = 0.0,
+                                            proteinG = 0.0,
+                                            carbsG = 0.0,
+                                            fatG = 0.0,
+                                            saturatedFatG = 0.0,
+                                            fiberG = 0.0,
+                                            sugarG = 0.0,
+                                            sodiumMg = 0.0
+                                        )
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("add_food_item_button")
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(appString(R.string.review_add_item))
+                        }
+
+                        if (savedFoods.isNotEmpty()) {
+                            OutlinedButton(
+                                onClick = { showSavedPicker = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("pick_saved_food_button")
+                            ) {
+                                Icon(Icons.Filled.Bookmarks, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(appString(R.string.saved_foods_add_to_meal))
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -324,11 +383,56 @@ fun MealReviewSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DateTimeAdjustRow(
     timestampMs: Long,
     onTimestampChange: (Long) -> Unit
 ) {
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    if (showDatePicker) {
+        val currentEpochDay = NutritionCalculator.epochDayOf(timestampMs)
+        val todayEpochDay = NutritionCalculator.epochDayOf(System.currentTimeMillis())
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = currentEpochDay * 86_400_000L,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return (utcTimeMillis / 86_400_000L) <= todayEpochDay
+                }
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val pickedUtcMillis = pickerState.selectedDateMillis
+                        if (pickedUtcMillis != null) {
+                            val pickedEpochDay = pickedUtcMillis / 86_400_000L
+                            onTimestampChange(
+                                NutritionCalculator.composeTimestampForDay(
+                                    targetEpochDay = pickedEpochDay,
+                                    nowMs = timestampMs
+                                )
+                            )
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text(appString(R.string.action_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(appString(R.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -336,29 +440,29 @@ private fun DateTimeAdjustRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .clickable { showDatePicker = true }
+                .padding(vertical = 4.dp)
         ) {
             Icon(
                 imageVector = Icons.Filled.Schedule,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = "${localizedDateText(timestampMs, "EEE, d MMM")} • ${localizedTimeText(timestampMs)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Icon(
+                imageVector = Icons.Filled.CalendarMonth,
+                contentDescription = appString(R.string.date_pick_calendar),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = {
-                val cal = Calendar.getInstance().apply {
-                    timeInMillis = timestampMs
-                    add(Calendar.DAY_OF_YEAR, -1)
-                }
-                onTimestampChange(cal.timeInMillis)
-            }) {
-                Text("-1d")
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             TextButton(onClick = {
                 val cal = Calendar.getInstance().apply {
                     timeInMillis = timestampMs
@@ -366,7 +470,16 @@ private fun DateTimeAdjustRow(
                 }
                 onTimestampChange(cal.timeInMillis)
             }) {
-                Text("-1h")
+                Text(appString(R.string.date_hour_minus))
+            }
+            TextButton(onClick = {
+                val cal = Calendar.getInstance().apply {
+                    timeInMillis = timestampMs
+                    add(Calendar.HOUR_OF_DAY, 1)
+                }
+                onTimestampChange(cal.timeInMillis)
+            }) {
+                Text(appString(R.string.date_hour_plus))
             }
             TextButton(onClick = {
                 onTimestampChange(System.currentTimeMillis())
@@ -375,6 +488,106 @@ private fun DateTimeAdjustRow(
             }
         }
     }
+}
+
+@Composable
+private fun SavedFoodPickerDialog(
+    savedFoods: List<SavedFoodModel>,
+    onPick: (SavedFoodModel) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var query by remember { mutableStateOf("") }
+    val unitG = appString(R.string.unit_g)
+    val unitKcal = appString(R.string.unit_kcal)
+    val shortP = appString(R.string.macro_short_p)
+    val shortC = appString(R.string.macro_short_c)
+    val shortF = appString(R.string.macro_short_f)
+
+    val filtered = remember(savedFoods, query) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) savedFoods
+        else savedFoods.filter {
+            it.name.contains(trimmed, ignoreCase = true) ||
+                it.brand.contains(trimmed, ignoreCase = true)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(appString(R.string.saved_foods_pick_title)) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(appString(R.string.saved_foods_search_hint)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = appString(R.string.saved_foods_no_matches),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(filtered, key = { it.id }) { food ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPick(food) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = food.name,
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            text = "${food.quantityGrams.roundToInt()} $unitG • " +
+                                                "$shortP ${food.proteinG.roundToInt()}$unitG " +
+                                                "$shortC ${food.carbsG.roundToInt()}$unitG " +
+                                                "$shortF ${food.fatG.roundToInt()}$unitG",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "${food.calories.roundToInt()} $unitKcal",
+                                        style = TabularNumberSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(appString(R.string.action_close))
+            }
+        }
+    )
 }
 
 @Composable
@@ -528,7 +741,7 @@ private fun NumericField(
             if (value == value.roundToInt().toDouble()) {
                 value.roundToInt().toString()
             } else {
-                "%.1f".format(value)
+                String.format(Locale.US, "%.1f", value)
             }
         )
     }
@@ -536,7 +749,7 @@ private fun NumericField(
         value = text,
         onValueChange = { raw ->
             text = raw
-            raw.toDoubleOrNull()?.takeIf { it >= 0.0 }?.let(onValueChange)
+            raw.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0.0 }?.let(onValueChange)
         },
         label = { Text(label, maxLines = 1) },
         singleLine = true,

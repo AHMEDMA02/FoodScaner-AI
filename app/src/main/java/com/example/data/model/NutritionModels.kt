@@ -142,6 +142,63 @@ data class MealWithItems(
     val hasVerifiedItems: Boolean get() = items.any { it.isVerifiedNutrition }
 }
 
+data class SavedFoodModel(
+    val id: Long = 0L,
+    val normalizedKey: String,
+    val name: String,
+    val brand: String = "",
+    val ingredients: String = "",
+    val cookingMethod: String = "",
+    val quantityGrams: Double,
+    val calories: Double,
+    val proteinG: Double,
+    val carbsG: Double,
+    val fatG: Double,
+    val saturatedFatG: Double = 0.0,
+    val fiberG: Double = 0.0,
+    val sugarG: Double = 0.0,
+    val sodiumMg: Double = 0.0,
+    val isVerifiedNutrition: Boolean = false,
+    val barcode: String? = null,
+    val baseCaloriesPer100g: Double? = null,
+    val baseProteinPer100g: Double? = null,
+    val baseCarbsPer100g: Double? = null,
+    val baseFatPer100g: Double? = null,
+    val baseSatFatPer100g: Double? = null,
+    val baseFiberPer100g: Double? = null,
+    val baseSugarPer100g: Double? = null,
+    val baseSodiumMgPer100g: Double? = null,
+    val createdAtEpochMs: Long = System.currentTimeMillis()
+) {
+    fun toFoodItemModel(): FoodItemModel = FoodItemModel(
+        id = 0L,
+        mealId = 0L,
+        name = name,
+        brand = brand,
+        ingredients = ingredients,
+        cookingMethod = cookingMethod,
+        quantityGrams = quantityGrams,
+        calories = calories,
+        proteinG = proteinG,
+        carbsG = carbsG,
+        fatG = fatG,
+        saturatedFatG = saturatedFatG,
+        fiberG = fiberG,
+        sugarG = sugarG,
+        sodiumMg = sodiumMg,
+        isVerifiedNutrition = isVerifiedNutrition,
+        barcode = barcode,
+        baseCaloriesPer100g = baseCaloriesPer100g,
+        baseProteinPer100g = baseProteinPer100g,
+        baseCarbsPer100g = baseCarbsPer100g,
+        baseFatPer100g = baseFatPer100g,
+        baseSatFatPer100g = baseSatFatPer100g,
+        baseFiberPer100g = baseFiberPer100g,
+        baseSugarPer100g = baseSugarPer100g,
+        baseSodiumMgPer100g = baseSodiumMgPer100g
+    )
+}
+
 data class UserProfileModel(
     val id: Int = 1,
     val name: String = "",

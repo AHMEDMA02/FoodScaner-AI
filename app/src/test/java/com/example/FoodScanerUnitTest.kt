@@ -19,8 +19,11 @@ import com.example.data.remote.BarcodePayloadParser
 import com.example.data.remote.GeminiProviderClient
 import com.example.data.remote.NvidiaProviderClient
 import com.example.data.remote.OpenFoodFactsClient
+import com.example.domain.FoodNameDeduplicator
 import com.example.domain.NutritionCalculator
 import com.example.util.ImageEncodingUtil
+import java.util.Calendar
+import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -210,10 +213,12 @@ class FoodScanerUnitTest {
     }
 
     @Test
-    fun `nvidia client test connection sanitizes key, retries chat_template_kwargs, and verifies`() {
+    fun `nvidia client test connection sanitizes key, sends clean payload, and retries minimal on 400`() {
         runBlocking {
             var callCount = 0
             var seenAuthHeader = ""
+            var firstHadChatTemplateKwargs = false
+            var secondWasMinimal = false
             val client = OkHttpClient.Builder()
                 .addInterceptor { chain ->
                     val req = chain.request()
@@ -222,8 +227,13 @@ class FoodScanerUnitTest {
                     req.body?.writeTo(buf)
                     val bodyJson = JSONObject(buf.readUtf8())
                     callCount++
-                    val (code, respBody) = if (callCount == 1 && bodyJson.has("chat_template_kwargs")) {
-                        400 to """{"detail":"Extra inputs are not permitted: chat_template_kwargs"}"""
+                    if (callCount == 1) {
+                        firstHadChatTemplateKwargs = bodyJson.has("chat_template_kwargs")
+                    } else if (callCount == 2) {
+                        secondWasMinimal = !bodyJson.has("temperature") && !bodyJson.has("stream")
+                    }
+                    val (code, respBody) = if (callCount == 1) {
+                        400 to """{"detail":"Extra inputs are not permitted: stream"}"""
                     } else {
                         200 to """{"choices":[{"message":{"role":"assistant","content":"OK"}}]}"""
                     }
@@ -241,7 +251,41 @@ class FoodScanerUnitTest {
             val res = nvidia.testConnection("Bearer nvapi-test-1234\n", "nvidia/nemotron-3.5-super-vl-120b-a12b")
             assertTrue(res is AiConnectionTestResult.Verified)
             assertEquals("Bearer nvapi-test-1234", seenAuthHeader)
+            assertEquals(false, firstHadChatTemplateKwargs)
+            assertTrue(secondWasMinimal)
             assertEquals(2, callCount)
+        }
+    }
+
+    @Test
+    fun `nvidia client test connection reports IMAGE_NOT_SUPPORTED when text succeeds after multimodal 400`() {
+        runBlocking {
+            var callCount = 0
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    val req = chain.request()
+                    callCount++
+                    val isTextOnly = callCount == 3
+                    val (code, respBody) = if (isTextOnly) {
+                        200 to """{"choices":[{"message":{"role":"assistant","content":"OK"}}]}"""
+                    } else {
+                        400 to """{"detail":"This model does not support image input"}"""
+                    }
+                    Response.Builder()
+                        .request(req)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(code)
+                        .message(if (code == 200) "OK" else "Bad Request")
+                        .body(respBody.toResponseBody("application/json".toMediaType()))
+                        .build()
+                }
+                .build()
+
+            val nvidia = NvidiaProviderClient(httpClient = client, baseUrl = "https://mock.nvidia.local/v1")
+            val res = nvidia.testConnection("nvapi-test-1234", "meta/llama-3.1-8b-instruct")
+            assertTrue(res is AiConnectionTestResult.Failed)
+            val failed = res as AiConnectionTestResult.Failed
+            assertEquals(AiProviderError.Kind.IMAGE_NOT_SUPPORTED, failed.error.kind)
         }
     }
 
@@ -291,8 +335,11 @@ class FoodScanerUnitTest {
     }
 
     @Test
-    fun `gemini client skips thought parts in generateContent response`() {
+    fun `gemini client skips thought parts and retries without thinkingConfig on 400`() {
         runBlocking {
+            var callCount = 0
+            var firstHadThinkingBudgetZero = false
+            var secondOmittedThinkingConfig = false
             val responseJson = """
                 {
                   "candidates": [
@@ -310,22 +357,135 @@ class FoodScanerUnitTest {
             """.trimIndent()
             val client = OkHttpClient.Builder()
                 .addInterceptor { chain ->
+                    val req = chain.request()
+                    val buf = Buffer()
+                    req.body?.writeTo(buf)
+                    val genConfig = JSONObject(buf.readUtf8()).optJSONObject("generationConfig")
+                    callCount++
+                    if (callCount == 1) {
+                        firstHadThinkingBudgetZero =
+                            genConfig?.optJSONObject("thinkingConfig")?.optInt("thinkingBudget", -1) == 0
+                    } else if (callCount == 2) {
+                        secondOmittedThinkingConfig = genConfig?.has("thinkingConfig") == false
+                    }
+                    val (code, body) = if (callCount == 1) {
+                        400 to """{"error":{"message":"Budget 0 is invalid. This model only works in thinking mode."}}"""
+                    } else {
+                        200 to responseJson
+                    }
                     Response.Builder()
-                        .request(chain.request())
+                        .request(req)
                         .protocol(Protocol.HTTP_1_1)
-                        .code(200)
-                        .message("OK")
-                        .body(responseJson.toResponseBody("application/json".toMediaType()))
+                        .code(code)
+                        .message(if (code == 200) "OK" else "Bad Request")
+                        .body(body.toResponseBody("application/json".toMediaType()))
                         .build()
                 }
                 .build()
 
             val gemini = GeminiProviderClient(httpClient = client, baseUrl = "https://mock.gemini.local/v1beta")
-            val outcome = gemini.analyzeFood("AIza-test", "gemini-2.5-flash", "b64", null, null, "English")
+            val outcome = gemini.analyzeFood("AIza-test", "gemini-2.5-flash", "b64", null, null, "Arabic")
             assertTrue(outcome is AiCallOutcome.Success)
             val success = outcome as AiCallOutcome.Success
             assertEquals("Red Apple", success.result.mealTitle)
             assertEquals(95.0, success.result.items[0].calories, 0.01)
+            assertTrue(firstHadThinkingBudgetZero)
+            assertTrue(secondOmittedThinkingConfig)
+            assertEquals(2, callCount)
+        }
+    }
+
+    @Test
+    fun `epochDayOf and dayStartMillis have zero 1-day lag across UTC+1 UTC+3 and DST`() {
+        val zones = listOf(
+            TimeZone.getTimeZone("Africa/Algiers"), // UTC+1
+            TimeZone.getTimeZone("Asia/Riyadh"),    // UTC+3
+            TimeZone.getTimeZone("America/Los_Angeles") // DST transitions
+        )
+        for (tz in zones) {
+            val cal = Calendar.getInstance(tz).apply {
+                clear()
+                set(2026, Calendar.MARCH, 29, 0, 15, 0) // right after midnight in DST/UTC+ zones
+            }
+            val tsAfterMidnight = cal.timeInMillis
+            val epochDay = NutritionCalculator.epochDayOf(tsAfterMidnight, tz)
+
+            // Same calendar day at 23:45 must yield the identical epochDay
+            val lateCal = Calendar.getInstance(tz).apply {
+                clear()
+                set(2026, Calendar.MARCH, 29, 23, 45, 0)
+            }
+            assertEquals(epochDay, NutritionCalculator.epochDayOf(lateCal.timeInMillis, tz))
+
+            // dayStartMillis(epochDay) must round-trip cleanly back to the same epochDay (no -1 day lag!)
+            val midnight = NutritionCalculator.dayStartMillis(epochDay, tz)
+            assertEquals(epochDay, NutritionCalculator.epochDayOf(midnight, tz))
+
+            // composeTimestampForDay must preserve current day & hour/minute for selected day
+            val composedToday = NutritionCalculator.composeTimestampForDay(epochDay, tsAfterMidnight, tz)
+            assertEquals(tsAfterMidnight, composedToday)
+
+            val previousDay = epochDay - 1
+            val composedPrev = NutritionCalculator.composeTimestampForDay(previousDay, tsAfterMidnight, tz)
+            assertEquals(previousDay, NutritionCalculator.epochDayOf(composedPrev, tz))
+        }
+    }
+
+    @Test
+    fun `food name deduplicator detects latin and arabic overlaps`() {
+        val existing = mutableListOf("Bread", "خبز", "Grilled Chicken")
+        assertTrue(FoodNameDeduplicator.isDuplicateOverlap("Algerian bread", existing))
+        assertTrue(FoodNameDeduplicator.isDuplicateOverlap("خبز جزائري", existing))
+        assertTrue(FoodNameDeduplicator.isDuplicateOverlap("الخبز", existing))
+        assertTrue(FoodNameDeduplicator.isDuplicateOverlap("Chicken", existing))
+        assertEquals(false, FoodNameDeduplicator.isDuplicateOverlap("Olive Oil", existing))
+        assertEquals(false, FoodNameDeduplicator.isDuplicateOverlap("زيت الزيتون", existing))
+    }
+
+    @Test
+    fun `open food facts parser supports serving-only nutriments and rejects html error pages`() {
+        val servingOnlyJson = """
+            {
+              "code": "0012345678905",
+              "status": 1,
+              "product": {
+                "product_name_ar": "شوفان كامل",
+                "serving_size": "40 g",
+                "serving_quantity": 40,
+                "nutriments": {
+                  "energy-kcal_serving": 160,
+                  "proteins_serving": 6.0,
+                  "carbohydrates_serving": 28.0,
+                  "fat_serving": 3.0
+                }
+              }
+            }
+        """.trimIndent()
+        val client = OpenFoodFactsClient()
+        val outcome = client.parseProductResponse("0012345678905", servingOnlyJson, AppLanguage.ARABIC)
+        assertTrue(outcome is BarcodeLookupOutcome.Found)
+        val found = outcome as BarcodeLookupOutcome.Found
+        assertEquals("شوفان كامل", found.productName)
+        assertEquals(40.0, found.item.quantityGrams, 0.01)
+        assertEquals(160.0, found.item.calories, 0.01)
+        assertEquals(400.0, found.item.baseCaloriesPer100g ?: 0.0, 0.01)
+
+        val htmlClient = OpenFoodFactsClient(
+            OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body("<html><body>Service busy</body></html>".toResponseBody("text/html".toMediaType()))
+                        .build()
+                }
+                .build()
+        )
+        runBlocking {
+            val errOutcome = htmlClient.lookupBarcode("3017624010701", AppLanguage.ENGLISH)
+            assertTrue(errOutcome is BarcodeLookupOutcome.NetworkError)
         }
     }
 }

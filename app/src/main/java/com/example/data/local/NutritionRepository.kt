@@ -1,8 +1,11 @@
 package com.example.data.local
 
+import com.example.data.model.FoodItemModel
 import com.example.data.model.MealWithItems
+import com.example.data.model.SavedFoodModel
 import com.example.data.model.UserProfileModel
 import com.example.data.model.WeightEntryModel
+import com.example.domain.FoodNameDeduplicator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -15,6 +18,7 @@ class NutritionRepository(
     private val profileDao = database.userProfileDao()
     private val mealDao = database.mealDao()
     private val weightDao = database.weightEntryDao()
+    private val savedFoodDao = database.savedFoodDao()
 
     val profileFlow: Flow<UserProfileModel?> = profileDao.observeProfile().map { it?.toDomain() }
     val allMealsFlow: Flow<List<MealWithItems>> =
@@ -23,6 +27,8 @@ class NutritionRepository(
         mealDao.observeFavoriteMeals().map { list -> list.map { it.toDomain() } }
     val allWeightsFlow: Flow<List<WeightEntryModel>> =
         weightDao.observeAllWeights().map { list -> list.map { it.toDomain() } }
+    val savedFoodsFlow: Flow<List<SavedFoodModel>> =
+        savedFoodDao.observeAllSavedFoods().map { list -> list.map { it.toDomain() } }
 
     suspend fun saveProfile(profile: UserProfileModel) {
         profileDao.upsertProfile(profile.toEntity())
@@ -39,16 +45,48 @@ class NutritionRepository(
             sourceType = meal.sourceType.name,
             providerUsed = meal.providerUsed
         )
-        return mealDao.saveMealWithItems(mealEntity, meal.items.map { it.toEntity() })
+        val savedId = mealDao.saveMealWithItems(mealEntity, meal.items.map { it.toEntity() })
+        insertSavedFoodsIfNotDuplicate(meal.items)
+        return savedId
     }
 
-    suspend fun duplicateMeal(meal: MealWithItems, newTimestampEpochMs: Long = System.currentTimeMillis()): Long {
-        val copy = meal.copy(
-            id = 0L,
-            timestampEpochMs = newTimestampEpochMs,
-            items = meal.items.map { it.copy(id = 0L, mealId = 0L) }
-        )
-        return saveMeal(copy)
+    /**
+     * Checks each food item at insert time against existing Saved Foods.
+     * Any item whose normalized tokens overlap an existing entry (e.g. "bread" vs "algerian bread")
+     * is automatically skipped so the existing saved item is preserved without redundancy.
+     */
+    suspend fun insertSavedFoodsIfNotDuplicate(items: List<FoodItemModel>) {
+        if (items.isEmpty()) return
+        val existing = savedFoodDao.getAllSavedFoodsOnce()
+        val existingNames = existing.mapTo(mutableListOf()) { it.name }
+        val now = System.currentTimeMillis()
+        for ((offset, item) in items.withIndex()) {
+            val cleanName = item.name.trim()
+            if (cleanName.isBlank()) continue
+            val normalizedKey = FoodNameDeduplicator.normalizeKey(cleanName)
+            if (normalizedKey.isBlank()) continue
+            if (!FoodNameDeduplicator.isDuplicateOverlap(cleanName, existingNames)) {
+                savedFoodDao.insertSavedFood(
+                    item.toSavedFoodEntity(
+                        normalizedKey = normalizedKey,
+                        createdAtEpochMs = now + offset
+                    )
+                )
+                existingNames.add(cleanName)
+            }
+        }
+    }
+
+    suspend fun backfillSavedFoodsFromHistoryIfEmpty() {
+        if (savedFoodDao.getAllSavedFoodsOnce().isNotEmpty()) return
+        val meals = allMealsFlow.first()
+        if (meals.isEmpty()) return
+        val historicalItems = meals.flatMap { it.items }
+        insertSavedFoodsIfNotDuplicate(historicalItems)
+    }
+
+    suspend fun deleteSavedFood(id: Long) {
+        savedFoodDao.deleteSavedFoodById(id)
     }
 
     suspend fun toggleFavorite(mealId: Long, isFavorite: Boolean) {
@@ -80,6 +118,7 @@ class NutritionRepository(
     suspend fun clearAllUserData() {
         mealDao.clearAllMeals()
         weightDao.clearAllWeights()
+        savedFoodDao.clearAllSavedFoods()
         profileDao.clearAll()
     }
 
@@ -176,15 +215,15 @@ class NutritionRepository(
                         meal.category.name,
                         meal.sourceType.name,
                         csvEscape(item.name),
-                        "%.1f".format(item.quantityGrams),
-                        "%.1f".format(item.calories),
-                        "%.1f".format(item.proteinG),
-                        "%.1f".format(item.carbsG),
-                        "%.1f".format(item.fatG),
-                        "%.1f".format(item.saturatedFatG),
-                        "%.1f".format(item.fiberG),
-                        "%.1f".format(item.sugarG),
-                        "%.1f".format(item.sodiumMg),
+                        String.format(java.util.Locale.US, "%.1f", item.quantityGrams),
+                        String.format(java.util.Locale.US, "%.1f", item.calories),
+                        String.format(java.util.Locale.US, "%.1f", item.proteinG),
+                        String.format(java.util.Locale.US, "%.1f", item.carbsG),
+                        String.format(java.util.Locale.US, "%.1f", item.fatG),
+                        String.format(java.util.Locale.US, "%.1f", item.saturatedFatG),
+                        String.format(java.util.Locale.US, "%.1f", item.fiberG),
+                        String.format(java.util.Locale.US, "%.1f", item.sugarG),
+                        String.format(java.util.Locale.US, "%.1f", item.sodiumMg),
                         item.isVerifiedNutrition.toString()
                     ).joinToString(",")
                 )

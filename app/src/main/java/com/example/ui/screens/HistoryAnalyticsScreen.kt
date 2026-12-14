@@ -61,11 +61,13 @@ import com.example.ui.HistoryRange
 import com.example.ui.components.MealSummaryCard
 import com.example.ui.components.appString
 import com.example.ui.components.localizedDateText
+import com.example.ui.components.localizedWeightText
 import com.example.ui.theme.MacroCarbsColor
 import com.example.ui.theme.MacroFatColor
 import com.example.ui.theme.MacroProteinColor
 import com.example.ui.theme.TabularNumberMedium
 import com.example.ui.theme.TabularNumberSmall
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -83,7 +85,6 @@ fun HistoryAnalyticsScreen(
     onLogWeight: (Double, String) -> Unit,
     onDeleteWeight: (Long) -> Unit,
     onEditMeal: (MealWithItems) -> Unit,
-    onDuplicateMeal: (MealWithItems) -> Unit,
     onToggleFavorite: (MealWithItems) -> Unit,
     onDeleteMeal: (Long) -> Unit,
     modifier: Modifier = Modifier
@@ -148,6 +149,8 @@ fun HistoryAnalyticsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val unitKcal = appString(R.string.unit_kcal)
+                    val unitG = appString(R.string.unit_g)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -158,7 +161,7 @@ fun HistoryAnalyticsScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "${appString(R.string.history_avg)}: ${avgCalories.roundToInt()} kcal",
+                            text = "${appString(R.string.history_avg)}: ${avgCalories.roundToInt()} $unitKcal",
                             style = TabularNumberSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -175,17 +178,17 @@ fun HistoryAnalyticsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "${appString(R.string.macro_protein)} ${avgProtein.roundToInt()}g",
+                            text = "${appString(R.string.macro_protein)} ${avgProtein.roundToInt()}$unitG",
                             style = TabularNumberSmall,
                             color = MacroProteinColor
                         )
                         Text(
-                            text = "${appString(R.string.macro_carbs)} ${avgCarbs.roundToInt()}g",
+                            text = "${appString(R.string.macro_carbs)} ${avgCarbs.roundToInt()}$unitG",
                             style = TabularNumberSmall,
                             color = MacroCarbsColor
                         )
                         Text(
-                            text = "${appString(R.string.macro_fat)} ${avgFat.roundToInt()}g",
+                            text = "${appString(R.string.macro_fat)} ${avgFat.roundToInt()}$unitG",
                             style = TabularNumberSmall,
                             color = MacroFatColor
                         )
@@ -227,15 +230,15 @@ fun HistoryAnalyticsScreen(
                     ) {
                         WeightMetricCell(
                             label = appString(R.string.weight_current),
-                            value = NutritionCalculator.formatWeight(weightProgress.currentWeightKg, unitSystem)
+                            value = localizedWeightText(weightProgress.currentWeightKg, unitSystem)
                         )
                         WeightMetricCell(
                             label = appString(R.string.weight_start),
-                            value = NutritionCalculator.formatWeight(weightProgress.startingWeightKg, unitSystem)
+                            value = localizedWeightText(weightProgress.startingWeightKg, unitSystem)
                         )
                         WeightMetricCell(
                             label = appString(R.string.weight_target),
-                            value = NutritionCalculator.formatWeight(weightProgress.targetWeightKg, unitSystem)
+                            value = localizedWeightText(weightProgress.targetWeightKg, unitSystem)
                         )
                     }
 
@@ -255,17 +258,17 @@ fun HistoryAnalyticsScreen(
                         val signWeek = if (weightProgress.weeklyChangeKg >= 0) "+" else ""
                         val signMonth = if (weightProgress.monthlyChangeKg >= 0) "+" else ""
                         Text(
-                            text = "${appString(R.string.weight_total_change)}: $signTotal${NutritionCalculator.formatWeight(weightProgress.totalChangeKg, unitSystem)}",
+                            text = "${appString(R.string.weight_total_change)}: $signTotal${localizedWeightText(weightProgress.totalChangeKg, unitSystem)}",
                             style = TabularNumberSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "7d: $signWeek${"%.1f".format(if (unitSystem == UnitSystem.METRIC) weightProgress.weeklyChangeKg else NutritionCalculator.kgToLbs(weightProgress.weeklyChangeKg))}",
+                            text = "${appString(R.string.history_7d_short)}: $signWeek${String.format(Locale.US, "%.1f", if (unitSystem == UnitSystem.METRIC) weightProgress.weeklyChangeKg else NutritionCalculator.kgToLbs(weightProgress.weeklyChangeKg))}",
                             style = TabularNumberSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
-                            text = "30d: $signMonth${"%.1f".format(if (unitSystem == UnitSystem.METRIC) weightProgress.monthlyChangeKg else NutritionCalculator.kgToLbs(weightProgress.monthlyChangeKg))}",
+                            text = "${appString(R.string.history_30d_short)}: $signMonth${String.format(Locale.US, "%.1f", if (unitSystem == UnitSystem.METRIC) weightProgress.monthlyChangeKg else NutritionCalculator.kgToLbs(weightProgress.monthlyChangeKg))}",
                             style = TabularNumberSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -307,13 +310,13 @@ fun HistoryAnalyticsScreen(
                         )
                         Button(
                             onClick = {
-                                val parsed = weightInput.toDoubleOrNull() ?: return@Button
+                                val parsed = weightInput.replace(',', '.').toDoubleOrNull() ?: return@Button
                                 val kg = if (unitSystem == UnitSystem.METRIC) parsed else NutritionCalculator.lbsToKg(parsed)
                                 onLogWeight(kg, weightNote)
                                 weightInput = ""
                                 weightNote = ""
                             },
-                            enabled = (weightInput.toDoubleOrNull() ?: 0.0) > 20.0,
+                            enabled = (weightInput.replace(',', '.').toDoubleOrNull() ?: 0.0) > 20.0,
                             modifier = Modifier.testTag("log_weight_button")
                         ) {
                             Text(appString(R.string.action_save))
@@ -328,7 +331,7 @@ fun HistoryAnalyticsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${localizedDateText(entry.recordedAtEpochMs, "d MMM")} • ${NutritionCalculator.formatWeight(entry.weightKg, unitSystem)}" +
+                                    text = "${localizedDateText(entry.recordedAtEpochMs, "d MMM")} • ${localizedWeightText(entry.weightKg, unitSystem)}" +
                                         if (entry.note.isNotBlank()) " (${entry.note})" else "",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -381,7 +384,7 @@ fun HistoryAnalyticsScreen(
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${day.calories.roundToInt()} kcal • ${day.mealCount} ${appString(R.string.history_meals_count)}",
+                        text = "${day.calories.roundToInt()} ${appString(R.string.unit_kcal)} • ${day.mealCount} ${appString(R.string.history_meals_count)}",
                         style = TabularNumberSmall,
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -400,7 +403,6 @@ fun HistoryAnalyticsScreen(
                 MealSummaryCard(
                     meal = meal,
                     onEdit = { onEditMeal(meal) },
-                    onDuplicate = { onDuplicateMeal(meal) },
                     onToggleFavorite = { onToggleFavorite(meal) },
                     onDelete = { onDeleteMeal(meal.id) }
                 )

@@ -7,9 +7,18 @@
     <string name="nav_profile">Profil</string>
 
     <string name="unit_kcal">kcal</string>
+    <string name="unit_g">g</string>
+    <string name="unit_mg">mg</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+    <string name="unit_cm">cm</string>
+    <string name="unit_ft_in">%1$dpi %2$dpo</string>
     <string name="macro_protein">Protéines</string>
     <string name="macro_carbs">Glucides</string>
     <string name="macro_fat">Lipides</string>
+    <string name="macro_short_p">P</string>
+    <string name="macro_short_c">G</string>
+    <string name="macro_short_f">L</string>
     <string name="macro_protein_g">Protéines (g)</string>
     <string name="macro_carbs_g">Glucides (g)</string>
     <string name="macro_fat_g">Lipides (g)</string>
@@ -48,7 +57,6 @@
     <string name="action_back">Retour</string>
     <string name="action_retry">Réessayer</string>
     <string name="action_edit">Modifier</string>
-    <string name="action_duplicate">Dupliquer</string>
     <string name="action_favorite">Favori</string>
     <string name="action_delete">Supprimer</string>
     <string name="action_configure">Configurer</string>
@@ -234,4 +242,27 @@
     <string name="err_ai_network">Erreur réseau. Vérifiez votre connexion Internet et réessayez.</string>
     <string name="err_ai_unavailable">Le fournisseur IA est temporairement indisponible.</string>
     <string name="err_ai_bad_response">Réponse IA inattendue. Veuillez réessayer.</string>
+
+    <string name="history_7d_short">7j</string>
+    <string name="history_30d_short">30j</string>
+    <string name="weight_initial_note">Poids initial</string>
+    <string name="barcode_serving_prefix">Portion : %1$s</string>
+    <string name="default_meal_title">Repas</string>
+    <string name="items_count_short">%1$d aliments</string>
+    <string name="date_pick_calendar">Choisir une date</string>
+    <string name="date_hour_minus">-1h</string>
+    <string name="date_hour_plus">+1h</string>
+    <string name="saved_foods_title">Aliments enregistrés</string>
+    <string name="saved_foods_tab">Enregistrés</string>
+    <string name="saved_foods_search_hint">Rechercher un aliment…</string>
+    <string name="saved_foods_empty_title">Aucun aliment enregistré</string>
+    <string name="saved_foods_empty_body">Chaque aliment unique enregistré dans un repas est conservé ici automatiquement pour être réutilisé sans doublons.</string>
+    <string name="saved_foods_no_matches">Aucun aliment correspondant</string>
+    <string name="saved_foods_add_to_meal">Depuis Enregistrés</string>
+    <string name="saved_foods_pick_title">Choisir un aliment enregistré</string>
+    <string name="barcode_paused_badge">Scanner en pause • Code détecté</string>
+    <string name="barcode_resume_scanner">Reprendre la caméra</string>
+    <string name="calorie_goal_pct">%1$d%% de l’objectif</string>
+    <string name="quick_actions_title">Ajout rapide</string>
+    <string name="loading_workspace">Chargement de votre journal…</string>
 </resources>

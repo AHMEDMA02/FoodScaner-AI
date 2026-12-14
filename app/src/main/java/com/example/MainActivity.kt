@@ -5,21 +5,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.AppViewModel
 import com.example.ui.FoodScanerApp
 import com.example.ui.components.ProvideAppLocalization
 import com.example.ui.theme.FoodScanerTheme
 
 class MainActivity : ComponentActivity() {
+    private lateinit var vm: AppViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        vm = ViewModelProvider(this, AppViewModel.factory(application))[AppViewModel::class.java]
         setContent {
-            val vm: AppViewModel = viewModel(
-                factory = AppViewModel.factory(application)
-            )
             val uiSettings by vm.uiSettings.collectAsStateWithLifecycle()
 
             ProvideAppLocalization(language = uiSettings.language) {
@@ -27,6 +27,13 @@ class MainActivity : ComponentActivity() {
                     FoodScanerApp(viewModel = vm)
                 }
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::vm.isInitialized) {
+            vm.syncTodayIfDayChanged()
         }
     }
 }

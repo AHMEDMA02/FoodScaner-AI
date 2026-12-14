@@ -11,7 +11,9 @@ import android.os.Build
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -36,15 +38,14 @@ object ImageEncodingUtil {
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             val resolver = context.contentResolver
+            val rawBytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: error("Unable to open selected image")
+            if (rawBytes.isEmpty()) {
+                error("Selected image file is empty")
+            }
+
             val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            var streamOpened = false
-            resolver.openInputStream(uri)?.use { stream ->
-                streamOpened = true
-                BitmapFactory.decodeStream(stream, null, boundsOpts)
-            }
-            if (!streamOpened) {
-                error("Unable to open selected image")
-            }
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, boundsOpts)
 
             var sampleSize = 1
             val longest = max(boundsOpts.outWidth, boundsOpts.outHeight)
@@ -62,13 +63,16 @@ object ImageEncodingUtil {
                     inSampleSize = sampleSize
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 }
-                bitmap = resolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, decodeOpts)
-                }
+                bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
             }
 
             if (bitmap == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val source = ImageDecoder.createSource(resolver, uri)
+                val source = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    ImageDecoder.createSource(rawBytes)
+                } else {
+                    @Suppress("DEPRECATION")
+                    ImageDecoder.createSource(ByteBuffer.wrap(rawBytes))
+                }
                 bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
                     decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                     val srcMax = max(info.size.width, info.size.height)
@@ -85,11 +89,10 @@ object ImageEncodingUtil {
 
             var workingBitmap = bitmap ?: error("Unable to decode selected image")
 
-            // Apply EXIF orientation (only if BitmapFactory was used) + user rotation
             val exifRotation = if (exifAlreadyApplied) {
                 0
             } else {
-                resolver.openInputStream(uri)?.use { stream ->
+                ByteArrayInputStream(rawBytes).use { stream ->
                     runCatching {
                         val exif = ExifInterface(stream)
                         when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
@@ -99,7 +102,7 @@ object ImageEncodingUtil {
                             else -> 0
                         }
                     }.getOrDefault(0)
-                } ?: 0
+                }
             }
 
             val totalRotation = ((exifRotation + rotationDegrees) % 360 + 360) % 360
@@ -118,7 +121,6 @@ object ImageEncodingUtil {
                 workingBitmap = rotated
             }
 
-            // Apply user crop
             if (!cropRect.isFull) {
                 val x = (cropRect.left.coerceIn(0f, 0.95f) * workingBitmap.width).roundToInt()
                     .coerceIn(0, (workingBitmap.width - 1).coerceAtLeast(0))
@@ -133,7 +135,6 @@ object ImageEncodingUtil {
                 workingBitmap = cropped
             }
 
-            // Resize to maxDimensionPx
             val maxSide = max(workingBitmap.width, workingBitmap.height)
             if (maxSide > maxDimensionPx) {
                 val scale = maxDimensionPx.toFloat() / maxSide.toFloat()

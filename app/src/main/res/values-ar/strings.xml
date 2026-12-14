@@ -7,9 +7,18 @@
     <string name="nav_profile">الملف الشخصي</string>
 
     <string name="unit_kcal">سعرة</string>
+    <string name="unit_g">غ</string>
+    <string name="unit_mg">ملغ</string>
+    <string name="unit_kg">كغ</string>
+    <string name="unit_lb">رطل</string>
+    <string name="unit_cm">سم</string>
+    <string name="unit_ft_in">%1$d قدم %2$d إنش</string>
     <string name="macro_protein">البروتين</string>
     <string name="macro_carbs">الكربوهيدرات</string>
     <string name="macro_fat">الدهون</string>
+    <string name="macro_short_p">ب</string>
+    <string name="macro_short_c">ك</string>
+    <string name="macro_short_f">د</string>
     <string name="macro_protein_g">البروتين (غ)</string>
     <string name="macro_carbs_g">الكربوهيدرات (غ)</string>
     <string name="macro_fat_g">الدهون (غ)</string>
@@ -48,7 +57,6 @@
     <string name="action_back">رجوع</string>
     <string name="action_retry">إعادة المحاولة</string>
     <string name="action_edit">تعديل</string>
-    <string name="action_duplicate">تكرار</string>
     <string name="action_favorite">مفضلة</string>
     <string name="action_delete">حذف</string>
     <string name="action_configure">إعداد</string>
@@ -234,4 +242,27 @@
     <string name="err_ai_network">خطأ في اتصال الشبكة. تحقق من الإنترنت وأعد المحاولة.</string>
     <string name="err_ai_unavailable">مزود الذكاء الاصطناعي غير متاح مؤقتاً.</string>
     <string name="err_ai_bad_response">تم استلام استجابة غير متوقعة من النموذج. أعد المحاولة.</string>
+
+    <string name="history_7d_short">7 أيام</string>
+    <string name="history_30d_short">30 يوماً</string>
+    <string name="weight_initial_note">الوزن الأولي</string>
+    <string name="barcode_serving_prefix">الحصة: %1$s</string>
+    <string name="default_meal_title">وجبة</string>
+    <string name="items_count_short">%1$d عناصر</string>
+    <string name="date_pick_calendar">اختر تاريخاً</string>
+    <string name="date_hour_minus">-1س</string>
+    <string name="date_hour_plus">+1س</string>
+    <string name="saved_foods_title">الأطعمة المحفوظة</string>
+    <string name="saved_foods_tab">المحفوظة</string>
+    <string name="saved_foods_search_hint">ابحث في الأطعمة المحفوظة…</string>
+    <string name="saved_foods_empty_title">لا توجد أطعمة محفوظة بعد</string>
+    <string name="saved_foods_empty_body">يُحفظ كل صنف غذائي فريد تسجله في وجباتك هنا تلقائياً لإعادة استخدامه بنقرة واحدة دون تكرار.</string>
+    <string name="saved_foods_no_matches">لا توجد أطعمة مطابقة</string>
+    <string name="saved_foods_add_to_meal">إضافة من المحفوظة</string>
+    <string name="saved_foods_pick_title">اختر طعاماً محفوظاً</string>
+    <string name="barcode_paused_badge">تم إيقاف الماسح • تم التقاط الرمز</string>
+    <string name="barcode_resume_scanner">استئناف الكاميرا / مسح جديد</string>
+    <string name="calorie_goal_pct">%1$d%% من الهدف</string>
+    <string name="quick_actions_title">إضافة سريعة</string>
+    <string name="loading_workspace">جارٍ تحميل سجل التغذية…</string>
 </resources>

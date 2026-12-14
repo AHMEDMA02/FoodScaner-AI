@@ -58,12 +58,12 @@ object AiFoodJsonParser {
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
 
     /**
-     * Generates a valid 64x64 JPEG image encoded as Base64 for multimodal model probes.
-     * Vision transformers on NIM/vLLM backends often reject 1x1 images below their minimum patch size.
+     * Generates a valid 128x128 JPEG image encoded as Base64 for multimodal model probes.
+     * Vision transformers on NIM/vLLM backends require images comfortably above minimum patch/tile sizes.
      */
     fun createProbeJpegBase64(): Pair<String, String> {
         return runCatching {
-            val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+            val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
             bitmap.eraseColor(Color.rgb(46, 125, 92))
             val out = ByteArrayOutputStream()
             val ok = bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
@@ -93,9 +93,12 @@ object AiFoodJsonParser {
         clarificationNote: String?,
         languageLabel: String
     ): String {
+        val hasArabicInput = !description.isNullOrBlank() &&
+            description.any { it in '\u0600'..'\u06FF' }
+        val effectiveLanguage = if (hasArabicInput) "Arabic" else languageLabel
         return buildString {
-            appendLine("You are a precise culinary and nutritional estimation assistant.")
-            appendLine("Respond in $languageLabel for all human-readable names, ingredients, cooking methods, notes, and clarification questions.")
+            appendLine("You are a precise culinary and nutritional estimation assistant supporting English, French, and Arabic (including North African/Algerian, Levantine, and Middle Eastern dishes).")
+            appendLine("Write ALL human-readable fields (meal_title, item name, ingredients, cooking_method, analysis_notes, clarification_question) strictly in $effectiveLanguage.")
             appendLine("Return ONLY valid JSON matching the exact schema below:")
             appendLine("{")
             appendLine("  \"meal_title\": \"string\",")
@@ -121,7 +124,7 @@ object AiFoodJsonParser {
             appendLine("}")
             appendLine()
             appendLine("Rules:")
-            appendLine("1. For mixed meals, separate each recognizable food component into its own entry in items (e.g. grilled chicken breast, cooked white rice, olive oil drizzle, sauce).")
+            appendLine("1. For mixed meals, separate each recognizable food component into its own entry in items (e.g. grilled chicken breast, cooked white rice, bread/kesra, olive oil drizzle, sauce).")
             appendLine("2. Estimate approximate portion weight in grams. Never claim exact weight from an image.")
             appendLine("3. If an image is blurry, too dark, obstructed, or ambiguous and you cannot reliably identify the food, set needs_clarification = true, explain briefly in clarification_question what details are needed, and do NOT invent hidden ingredients.")
             appendLine("4. All numeric nutrition fields must be realistic non-negative numbers for the estimated quantity_grams.")

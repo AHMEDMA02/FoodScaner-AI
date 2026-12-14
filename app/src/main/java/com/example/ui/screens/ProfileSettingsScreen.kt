@@ -71,6 +71,7 @@ import com.example.ui.components.appString
 import com.example.ui.components.fitnessGoalLabel
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -156,7 +157,9 @@ fun ProfileSettingsScreen(
     }
     var weightText by remember(currentProfile.currentWeightKg, currentProfile.unitSystem) {
         mutableStateOf(
-            "%.1f".format(
+            String.format(
+                Locale.US,
+                "%.1f",
                 if (currentProfile.unitSystem == UnitSystem.METRIC) currentProfile.currentWeightKg
                 else NutritionCalculator.kgToLbs(currentProfile.currentWeightKg)
             )
@@ -164,7 +167,9 @@ fun ProfileSettingsScreen(
     }
     var targetWeightText by remember(currentProfile.targetWeightKg, currentProfile.unitSystem) {
         mutableStateOf(
-            "%.1f".format(
+            String.format(
+                Locale.US,
+                "%.1f",
                 if (currentProfile.unitSystem == UnitSystem.METRIC) currentProfile.targetWeightKg
                 else NutritionCalculator.kgToLbs(currentProfile.targetWeightKg)
             )
@@ -457,10 +462,10 @@ fun ProfileSettingsScreen(
                     OutlinedButton(
                         onClick = {
                             val age = ageText.toIntOrNull()?.coerceIn(13, 100) ?: 28
-                            val hCm = heightText.toDoubleOrNull()?.let {
+                            val hCm = heightText.replace(',', '.').toDoubleOrNull()?.let {
                                 if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.inchesToCm(it)
                             } ?: 175.0
-                            val wKg = weightText.toDoubleOrNull()?.let {
+                            val wKg = weightText.replace(',', '.').toDoubleOrNull()?.let {
                                 if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.lbsToKg(it)
                             } ?: 75.0
                             val calc = NutritionCalculator.calculateRecommendedTargets(
@@ -529,13 +534,13 @@ fun ProfileSettingsScreen(
                     Button(
                         onClick = {
                             val age = ageText.toIntOrNull()?.coerceIn(13, 100) ?: 28
-                            val hCm = heightText.toDoubleOrNull()?.let {
+                            val hCm = heightText.replace(',', '.').toDoubleOrNull()?.let {
                                 if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.inchesToCm(it)
                             }?.coerceIn(100.0, 240.0) ?: 175.0
-                            val wKg = weightText.toDoubleOrNull()?.let {
+                            val wKg = weightText.replace(',', '.').toDoubleOrNull()?.let {
                                 if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.lbsToKg(it)
                             }?.coerceIn(30.0, 300.0) ?: 75.0
-                            val tKg = targetWeightText.toDoubleOrNull()?.let {
+                            val tKg = targetWeightText.replace(',', '.').toDoubleOrNull()?.let {
                                 if (unitSystem == UnitSystem.METRIC) it else NutritionCalculator.lbsToKg(it)
                             }?.coerceIn(30.0, 300.0) ?: wKg
 
@@ -546,7 +551,7 @@ fun ProfileSettingsScreen(
                                     sex = sex,
                                     heightCm = hCm,
                                     currentWeightKg = wKg,
-                                    bodyFatPercent = bodyFatText.toDoubleOrNull()?.takeIf { it in 3.0..70.0 },
+                                    bodyFatPercent = bodyFatText.replace(',', '.').toDoubleOrNull()?.takeIf { it in 3.0..70.0 },
                                     activityLevel = activityLevel,
                                     fitnessGoal = fitnessGoal,
                                     targetWeightKg = tKg,

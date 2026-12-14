@@ -109,14 +109,14 @@ object NutritionCalculator {
 
     fun formatWeight(kg: Double, unitSystem: UnitSystem): String {
         return when (unitSystem) {
-            UnitSystem.METRIC -> "%.1f kg".format(kg)
-            UnitSystem.IMPERIAL -> "%.1f lb".format(kgToLbs(kg))
+            UnitSystem.METRIC -> java.lang.String.format(java.util.Locale.US, "%.1f kg", kg)
+            UnitSystem.IMPERIAL -> java.lang.String.format(java.util.Locale.US, "%.1f lb", kgToLbs(kg))
         }
     }
 
     fun formatHeight(cm: Double, unitSystem: UnitSystem): String {
         return when (unitSystem) {
-            UnitSystem.METRIC -> "%.0f cm".format(cm)
+            UnitSystem.METRIC -> java.lang.String.format(java.util.Locale.US, "%.0f cm", cm)
             UnitSystem.IMPERIAL -> {
                 val totalInches = cmToInches(cm).roundToInt()
                 val feet = totalInches / 12
@@ -126,26 +126,89 @@ object NutritionCalculator {
         }
     }
 
-    fun epochDayOf(timestampMs: Long): Long {
-        val cal = Calendar.getInstance().apply {
+    /**
+     * Converts a timestamp in epoch milliseconds to a timezone-accurate local calendar epoch day.
+     * Projecting local Year/Month/Day onto UTC midnight avoids the 1-day backward truncation bug
+     * in positive UTC offsets when dividing local midnight epoch milliseconds by 86,400,000.
+     */
+    fun epochDayOf(
+        timestampMs: Long,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long {
+        val localCal = Calendar.getInstance(timeZone).apply {
             timeInMillis = timestampMs
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
+        }
+        val utcCal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            clear()
+            set(
+                localCal.get(Calendar.YEAR),
+                localCal.get(Calendar.MONTH),
+                localCal.get(Calendar.DAY_OF_MONTH),
+                0,
+                0,
+                0
+            )
             set(Calendar.MILLISECOND, 0)
         }
-        return cal.timeInMillis / MILLIS_PER_DAY
+        return utcCal.timeInMillis / MILLIS_PER_DAY
     }
 
-    fun dayStartMillis(epochDay: Long): Long {
-        val cal = Calendar.getInstance().apply {
+    /**
+     * Returns local midnight epoch milliseconds for a given local calendar epoch day.
+     */
+    fun dayStartMillis(
+        epochDay: Long,
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long {
+        val utcCal = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
             timeInMillis = epochDay * MILLIS_PER_DAY
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
+        }
+        val localCal = Calendar.getInstance(timeZone).apply {
+            clear()
+            set(
+                utcCal.get(Calendar.YEAR),
+                utcCal.get(Calendar.MONTH),
+                utcCal.get(Calendar.DAY_OF_MONTH),
+                0,
+                0,
+                0
+            )
             set(Calendar.MILLISECOND, 0)
         }
-        return cal.timeInMillis
+        return localCal.timeInMillis
+    }
+
+    /**
+     * Builds a meal timestamp for [targetEpochDay] using the current local clock time,
+     * returning [nowMs] verbatim when [targetEpochDay] is today.
+     */
+    fun composeTimestampForDay(
+        targetEpochDay: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        timeZone: java.util.TimeZone = java.util.TimeZone.getDefault()
+    ): Long {
+        if (targetEpochDay == epochDayOf(nowMs, timeZone)) {
+            return nowMs
+        }
+        val dayUtc = Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = targetEpochDay * MILLIS_PER_DAY
+        }
+        val nowLocal = Calendar.getInstance(timeZone).apply {
+            timeInMillis = nowMs
+        }
+        val combined = Calendar.getInstance(timeZone).apply {
+            clear()
+            set(
+                dayUtc.get(Calendar.YEAR),
+                dayUtc.get(Calendar.MONTH),
+                dayUtc.get(Calendar.DAY_OF_MONTH),
+                nowLocal.get(Calendar.HOUR_OF_DAY),
+                nowLocal.get(Calendar.MINUTE),
+                nowLocal.get(Calendar.SECOND)
+            )
+            set(Calendar.MILLISECOND, 0)
+        }
+        return combined.timeInMillis
     }
 
     fun summarizeDay(epochDay: Long, meals: List<MealWithItems>): DailyNutritionSummary {

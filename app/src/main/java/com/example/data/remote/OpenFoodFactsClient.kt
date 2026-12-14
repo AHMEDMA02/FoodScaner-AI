@@ -84,48 +84,80 @@ class OpenFoodFactsClient(
             return@withContext BarcodeLookupOutcome.NotFound(barcode)
         }
 
-        val primaryOutcome = fetchSingleCode(cleanCode, language)
-        // If a 14-digit GTIN from QR starts with '0', also try 13-digit EAN-13
-        if (primaryOutcome is BarcodeLookupOutcome.NotFound && cleanCode.length == 14 && cleanCode.startsWith("0")) {
-            val ean13 = cleanCode.drop(1)
-            val fallbackOutcome = fetchSingleCode(ean13, language)
-            if (fallbackOutcome !is BarcodeLookupOutcome.NotFound) {
-                return@withContext fallbackOutcome
+        val candidateCodes = buildList {
+            add(cleanCode)
+            if (cleanCode.length == 14 && cleanCode.startsWith("0")) {
+                add(cleanCode.drop(1))
             }
+            if (cleanCode.length == 12) {
+                add("0$cleanCode")
+            }
+        }.distinct()
+
+        var lastOutcome: BarcodeLookupOutcome = BarcodeLookupOutcome.NotFound(cleanCode)
+        for (code in candidateCodes) {
+            val outcome = fetchSingleCode(code, language)
+            if (outcome is BarcodeLookupOutcome.Found || outcome is BarcodeLookupOutcome.IncompleteNutrition) {
+                return@withContext outcome
+            }
+            lastOutcome = outcome
         }
-        primaryOutcome
+        lastOutcome
     }
 
     private fun fetchSingleCode(
         cleanCode: String,
         language: AppLanguage
     ): BarcodeLookupOutcome {
-        val url = "https://world.openfoodfacts.org/api/v2/product/$cleanCode.json" +
-            "?fields=code,status,status_verbose,product_name,product_name_en,product_name_fr,product_name_ar,brands,serving_size,serving_quantity,nutrition_data_per,nutriments,ingredients_text,no_nutrition_data"
+        val fields = "code,status,status_verbose,product_name,product_name_en,product_name_fr,product_name_ar,brands,serving_size,serving_quantity,nutrition_data_per,nutriments,ingredients_text,no_nutrition_data"
+        val urls = listOf(
+            "https://world.openfoodfacts.org/api/v2/product/$cleanCode.json?fields=$fields",
+            "https://world.openfoodfacts.org/api/v0/product/$cleanCode.json?fields=$fields"
+        )
 
-        return try {
-            val request = Request.Builder()
-                .url(url)
-                .header("Accept", "application/json")
-                .get()
-                .build()
+        var lastNetworkError: BarcodeLookupOutcome.NetworkError? = null
+        for ((index, url) in urls.withIndex()) {
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .get()
+                    .build()
 
-            httpClient.newCall(request).execute().use { resp ->
-                if (resp.code == 404) {
-                    return BarcodeLookupOutcome.NotFound(cleanCode)
+                httpClient.newCall(request).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (resp.code == 404) {
+                        // v2 returns 404 for unknown products; allow fallback check on v0 once
+                        if (index == 0) return@use
+                        return BarcodeLookupOutcome.NotFound(cleanCode)
+                    }
+                    if (!resp.isSuccessful) {
+                        lastNetworkError = BarcodeLookupOutcome.NetworkError(
+                            cleanCode,
+                            "HTTP ${resp.code}"
+                        )
+                        return@use
+                    }
+                    if (!body.trimStart().startsWith("{")) {
+                        lastNetworkError = BarcodeLookupOutcome.NetworkError(
+                            cleanCode,
+                            "Invalid API response"
+                        )
+                        return@use
+                    }
+                    val parsed = parseProductResponse(cleanCode, body, language)
+                    if (parsed !is BarcodeLookupOutcome.NotFound || index == urls.lastIndex) {
+                        return parsed
+                    }
                 }
-                if (!resp.isSuccessful) {
-                    return BarcodeLookupOutcome.NetworkError(
-                        cleanCode,
-                        "HTTP ${resp.code}"
-                    )
-                }
-                val body = resp.body?.string().orEmpty()
-                parseProductResponse(cleanCode, body, language)
+            } catch (e: IOException) {
+                lastNetworkError = BarcodeLookupOutcome.NetworkError(
+                    cleanCode,
+                    e.localizedMessage ?: "Network error"
+                )
             }
-        } catch (e: IOException) {
-            BarcodeLookupOutcome.NetworkError(cleanCode, e.localizedMessage.orEmpty())
         }
+        return lastNetworkError ?: BarcodeLookupOutcome.NotFound(cleanCode)
     }
 
     internal fun parseProductResponse(
@@ -149,6 +181,7 @@ class OpenFoodFactsClient(
             val productName = product.optString(localizedKey, "").trim()
                 .ifBlank { product.optString("product_name", "").trim() }
                 .ifBlank { product.optString("product_name_en", "").trim() }
+                .ifBlank { product.optString("product_name_fr", "").trim() }
                 .ifBlank { "Product $barcode" }
 
             val brand = product.optString("brands", "").trim()
@@ -162,10 +195,15 @@ class OpenFoodFactsClient(
             val nutriments = product.optJSONObject("nutriments")
                 ?: return BarcodeLookupOutcome.IncompleteNutrition(barcode, productName)
 
+            val servingTo100Factor = if (servingQty > 0.0) 100.0 / servingQty else 1.0
             val kcal100 = extractKcal100g(nutriments)
+                ?: extractKcalServing(nutriments)?.let { it * servingTo100Factor }
             val protein100 = optPositiveDouble(nutriments, "proteins_100g")
+                ?: optPositiveDouble(nutriments, "proteins_serving")?.let { it * servingTo100Factor }
             val carbs100 = optPositiveDouble(nutriments, "carbohydrates_100g")
+                ?: optPositiveDouble(nutriments, "carbohydrates_serving")?.let { it * servingTo100Factor }
             val fat100 = optPositiveDouble(nutriments, "fat_100g")
+                ?: optPositiveDouble(nutriments, "fat_serving")?.let { it * servingTo100Factor }
 
             if (kcal100 == null && protein100 == null && carbs100 == null && fat100 == null) {
                 return BarcodeLookupOutcome.IncompleteNutrition(barcode, productName)
@@ -176,10 +214,16 @@ class OpenFoodFactsClient(
                     ((carbs100 ?: 0.0) * 4.0) +
                     ((fat100 ?: 0.0) * 9.0)
                 )
-            val satFat100 = optPositiveDouble(nutriments, "saturated-fat_100g") ?: 0.0
-            val fiber100 = optPositiveDouble(nutriments, "fiber_100g") ?: 0.0
-            val sugar100 = optPositiveDouble(nutriments, "sugars_100g") ?: 0.0
-            val sodiumMg100 = extractSodiumMg100g(nutriments)
+            val satFat100 = optPositiveDouble(nutriments, "saturated-fat_100g")
+                ?: optPositiveDouble(nutriments, "saturated-fat_serving")?.let { it * servingTo100Factor }
+                ?: 0.0
+            val fiber100 = optPositiveDouble(nutriments, "fiber_100g")
+                ?: optPositiveDouble(nutriments, "fiber_serving")?.let { it * servingTo100Factor }
+                ?: 0.0
+            val sugar100 = optPositiveDouble(nutriments, "sugars_100g")
+                ?: optPositiveDouble(nutriments, "sugars_serving")?.let { it * servingTo100Factor }
+                ?: 0.0
+            val sodiumMg100 = extractSodiumMg100g(nutriments, servingTo100Factor)
 
             val factor = servingQty / 100.0
             val item = FoodItemModel(
@@ -228,16 +272,27 @@ class OpenFoodFactsClient(
         optPositiveDouble(nutriments, "energy-kcal_100g")?.let { return it }
         optPositiveDouble(nutriments, "energy-kj_100g")?.let { return it / 4.184 }
         optPositiveDouble(nutriments, "energy_100g")?.let { kj ->
-            // Open Food Facts stores energy_100g in kJ by default unless energy_unit is kcal
             val unit = nutriments.optString("energy_unit", "kJ")
             return if (unit.equals("kcal", ignoreCase = true)) kj else kj / 4.184
         }
         return null
     }
 
-    private fun extractSodiumMg100g(nutriments: JSONObject): Double {
+    private fun extractKcalServing(nutriments: JSONObject): Double? {
+        optPositiveDouble(nutriments, "energy-kcal_serving")?.let { return it }
+        optPositiveDouble(nutriments, "energy-kj_serving")?.let { return it / 4.184 }
+        optPositiveDouble(nutriments, "energy_serving")?.let { kj ->
+            val unit = nutriments.optString("energy_unit", "kJ")
+            return if (unit.equals("kcal", ignoreCase = true)) kj else kj / 4.184
+        }
+        return null
+    }
+
+    private fun extractSodiumMg100g(nutriments: JSONObject, servingTo100Factor: Double): Double {
         optPositiveDouble(nutriments, "sodium_100g")?.let { return it * 1000.0 }
         optPositiveDouble(nutriments, "salt_100g")?.let { return it * 393.4 }
+        optPositiveDouble(nutriments, "sodium_serving")?.let { return it * 1000.0 * servingTo100Factor }
+        optPositiveDouble(nutriments, "salt_serving")?.let { return it * 393.4 * servingTo100Factor }
         return 0.0
     }
 
@@ -249,8 +304,9 @@ class OpenFoodFactsClient(
 
     private fun parseServingGrams(numericQty: Double, servingText: String): Double? {
         if (numericQty.isFinite() && numericQty > 0.0) return numericQty
+        val normalized = servingText.replace(',', '.')
         val match = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*(g|ml)", RegexOption.IGNORE_CASE)
-            .find(servingText)
+            .find(normalized)
         return match?.groupValues?.getOrNull(1)?.toDoubleOrNull()?.takeIf { it > 0.0 }
     }
 }
