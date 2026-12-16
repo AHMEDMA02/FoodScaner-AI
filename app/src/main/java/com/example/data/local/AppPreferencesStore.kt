@@ -48,8 +48,8 @@ class AppPreferencesStore(
         credentialVersion
     ) { prefs, _ ->
         val preferred = runCatching {
-            AiProviderType.valueOf(prefs[KEY_PREFERRED_PROVIDER] ?: AiProviderType.GEMINI.name)
-        }.getOrDefault(AiProviderType.GEMINI)
+            AiProviderType.valueOf(prefs[KEY_PREFERRED_PROVIDER] ?: AiProviderType.NVIDIA.name)
+        }.getOrDefault(AiProviderType.NVIDIA)
 
         AiProviderSettings(
             preferredProvider = preferred,

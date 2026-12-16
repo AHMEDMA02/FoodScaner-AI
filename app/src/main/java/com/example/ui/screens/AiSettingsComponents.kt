@@ -112,16 +112,18 @@ fun AiProviderManagementSection(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilterChip(
+                        selected = aiSettings.preferredProvider == AiProviderType.NVIDIA,
+                        onClick = { onPreferredProviderChange(AiProviderType.NVIDIA) },
+                        label = {
+                            Text("${appString(R.string.provider_nvidia)} (${appString(R.string.provider_recommended_badge)})")
+                        },
+                        modifier = Modifier.testTag("select_preferred_nvidia")
+                    )
+                    FilterChip(
                         selected = aiSettings.preferredProvider == AiProviderType.GEMINI,
                         onClick = { onPreferredProviderChange(AiProviderType.GEMINI) },
                         label = { Text(appString(R.string.provider_gemini)) },
                         modifier = Modifier.testTag("select_preferred_gemini")
-                    )
-                    FilterChip(
-                        selected = aiSettings.preferredProvider == AiProviderType.NVIDIA,
-                        onClick = { onPreferredProviderChange(AiProviderType.NVIDIA) },
-                        label = { Text(appString(R.string.provider_nvidia)) },
-                        modifier = Modifier.testTag("select_preferred_nvidia")
                     )
                 }
 
@@ -151,30 +153,14 @@ fun AiProviderManagementSection(
             }
         }
 
-        // Provider A: Google Gemini
-        ProviderConfigCard(
-            title = appString(R.string.provider_gemini_full),
-            subtitle = appString(R.string.provider_gemini_desc),
-            portalUrl = AiProviderSettings.GEMINI_PORTAL_URL,
-            endpointInfo = null,
-            defaultModel = AiProviderSettings.DEFAULT_GEMINI_MODEL,
-            config = aiSettings.gemini,
-            testState = geminiTestState,
-            testTagPrefix = "gemini",
-            onEnabledToggle = { onSetEnabled(AiProviderType.GEMINI, it) },
-            onTestAndSave = { enabled, key, model ->
-                onTestAndSave(AiProviderType.GEMINI, enabled, key, model)
-            },
-            onRemoveKey = { onRemoveCredentials(AiProviderType.GEMINI) }
-        )
-
-        // Provider B: NVIDIA Nemotron
+        // Provider A (Recommended): NVIDIA Nemotron
         ProviderConfigCard(
             title = appString(R.string.provider_nvidia_full),
             subtitle = appString(R.string.provider_nvidia_desc),
             portalUrl = AiProviderSettings.NVIDIA_PORTAL_URL,
             endpointInfo = AiProviderSettings.NVIDIA_ENDPOINT_URL,
             defaultModel = AiProviderSettings.DEFAULT_NVIDIA_MODEL,
+            isRecommended = true,
             config = aiSettings.nvidia,
             testState = nvidiaTestState,
             testTagPrefix = "nvidia",
@@ -183,6 +169,24 @@ fun AiProviderManagementSection(
                 onTestAndSave(AiProviderType.NVIDIA, enabled, key, model)
             },
             onRemoveKey = { onRemoveCredentials(AiProviderType.NVIDIA) }
+        )
+
+        // Provider B: Google Gemini
+        ProviderConfigCard(
+            title = appString(R.string.provider_gemini_full),
+            subtitle = appString(R.string.provider_gemini_desc),
+            portalUrl = AiProviderSettings.GEMINI_PORTAL_URL,
+            endpointInfo = null,
+            defaultModel = AiProviderSettings.DEFAULT_GEMINI_MODEL,
+            isRecommended = false,
+            config = aiSettings.gemini,
+            testState = geminiTestState,
+            testTagPrefix = "gemini",
+            onEnabledToggle = { onSetEnabled(AiProviderType.GEMINI, it) },
+            onTestAndSave = { enabled, key, model ->
+                onTestAndSave(AiProviderType.GEMINI, enabled, key, model)
+            },
+            onRemoveKey = { onRemoveCredentials(AiProviderType.GEMINI) }
         )
     }
 }
@@ -194,6 +198,7 @@ private fun ProviderConfigCard(
     portalUrl: String,
     endpointInfo: String?,
     defaultModel: String,
+    isRecommended: Boolean,
     config: AiProviderConfig,
     testState: ProviderTestState,
     testTagPrefix: String,
@@ -222,8 +227,29 @@ private fun ProviderConfigCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = title, style = MaterialTheme.typography.titleMedium)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(text = title, style = MaterialTheme.typography.titleMedium)
+                        if (isRecommended) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    text = appString(R.string.provider_recommended_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,

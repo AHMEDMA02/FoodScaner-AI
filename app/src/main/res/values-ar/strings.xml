@@ -265,4 +265,11 @@
     <string name="calorie_goal_pct">%1$d%% من الهدف</string>
     <string name="quick_actions_title">إضافة سريعة</string>
     <string name="loading_workspace">جارٍ تحميل سجل التغذية…</string>
+    <string name="provider_recommended_badge">موصى به</string>
+    <string name="profile_tab_settings">الإعدادات</string>
+    <string name="profile_tab_about">حول التطبيق</string>
+    <string name="about_version_label">الإصدار 1.0</string>
+    <string name="about_creator_text">تم تطوير هذا التطبيق بواسطة MAHDJOUB ARAIBI</string>
+    <string name="about_source_code_text">يمكنك العثور على الكود المصدري عبر https://github.com/AHMEDMA02/FoodScaner-AI</string>
+    <string name="about_open_github">فتح مستودع GitHub</string>
 </resources>

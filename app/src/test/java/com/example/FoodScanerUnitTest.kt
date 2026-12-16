@@ -488,4 +488,14 @@ class FoodScanerUnitTest {
             assertTrue(errOutcome is BarcodeLookupOutcome.NetworkError)
         }
     }
+
+    @Test
+    fun `nvidia is recommended default provider with updated api keys url`() {
+        val defaults = com.example.data.model.AiProviderSettings()
+        assertEquals(AiProviderType.NVIDIA, defaults.preferredProvider)
+        assertEquals(
+            "https://build.nvidia.com/settings/api-keys",
+            com.example.data.model.AiProviderSettings.NVIDIA_PORTAL_URL
+        )
+    }
 }

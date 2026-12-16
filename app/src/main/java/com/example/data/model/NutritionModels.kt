@@ -240,7 +240,7 @@ data class AiProviderConfig(
 }
 
 data class AiProviderSettings(
-    val preferredProvider: AiProviderType = AiProviderType.GEMINI,
+    val preferredProvider: AiProviderType = AiProviderType.NVIDIA,
     val autoFallbackEnabled: Boolean = true,
     val gemini: AiProviderConfig = AiProviderConfig(
         type = AiProviderType.GEMINI,
@@ -261,7 +261,7 @@ data class AiProviderSettings(
         const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
         const val DEFAULT_NVIDIA_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
         const val GEMINI_PORTAL_URL = "https://aistudio.google.com/api-keys"
-        const val NVIDIA_PORTAL_URL = "https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b"
+        const val NVIDIA_PORTAL_URL = "https://build.nvidia.com/settings/api-keys"
         const val NVIDIA_ENDPOINT_URL = "https://integrate.api.nvidia.com/v1"
     }
 }
